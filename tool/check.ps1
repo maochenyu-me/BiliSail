@@ -7,7 +7,10 @@ param(
   [int]$TotalShards = 1,
   [ValidateRange(0, 63)]
   [int]$ShardIndex = 0,
-  [switch]$SkipMuxTests
+  [switch]$SkipMuxTests,
+  # Fork branches ship Android only; skip the Apple/Linux packaging checks that
+  # need their toolchains and remain owned by upstream master.
+  [switch]$AndroidOnly
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
@@ -55,7 +58,6 @@ try {
     & (Join-Path $PSScriptRoot 'test-ci-build-plan.ps1')
     & (Join-Path $PSScriptRoot 'test-build-dependency-command.ps1')
     & (Join-Path $PSScriptRoot 'test-build-optimization.ps1')
-    & (Join-Path $PSScriptRoot 'test-windows-mux-toolchain.ps1')
     Invoke-Check node @('--test', 'tool/test-release-ci-reuse.cjs')
     Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_bump_release_version.py')
     Invoke-Check node @('--test', 'tool/test-ci-trigger.cjs', 'tool/test-ci-cache-policy.cjs')
@@ -63,14 +65,17 @@ try {
     & (Join-Path $PSScriptRoot 'test-android-signing.ps1')
     & (Join-Path $PSScriptRoot 'test-android-development.ps1')
     & (Join-Path $PSScriptRoot 'test-android-media-notification.ps1')
-    & (Join-Path $PSScriptRoot 'test-windows-installers.ps1')
-    & (Join-Path $PSScriptRoot 'test-windows-architecture.ps1')
-    & (Join-Path $PSScriptRoot 'test-windows-msix-identity.ps1')
-    & (Join-Path $PSScriptRoot 'test-macos-release-validation.ps1')
-    Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_macos_*.py')
-    & (Join-Path $PSScriptRoot 'test-ios-package-validation.ps1')
+    if (!$AndroidOnly) {
+      & (Join-Path $PSScriptRoot 'test-windows-mux-toolchain.ps1')
+      & (Join-Path $PSScriptRoot 'test-windows-installers.ps1')
+      & (Join-Path $PSScriptRoot 'test-windows-architecture.ps1')
+      & (Join-Path $PSScriptRoot 'test-windows-msix-identity.ps1')
+      & (Join-Path $PSScriptRoot 'test-macos-release-validation.ps1')
+      Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_macos_*.py')
+      & (Join-Path $PSScriptRoot 'test-ios-package-validation.ps1')
+      Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_linux_webview.py')
+    }
     Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_sqlite_assets.py')
-    Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_linux_webview.py')
   }
   # A cold Windows SDK can emit pub bootstrap output before the machine JSON.
   Invoke-Check flutter @('--version')
@@ -98,10 +103,12 @@ try {
   if ($runLint) {
     # Native-source checks resolve the locked package through package_config.
     # A cold CI checkout must finish Pub before loading these test modules.
-    Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_ios_*.py')
-    Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_windows_media_assets.py')
-    Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_apple_texture_handoff.py')
-    Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_apple_media_kit.py')
+    if (!$AndroidOnly) {
+      Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_ios_*.py')
+      Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_windows_media_assets.py')
+      Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_apple_texture_handoff.py')
+      Invoke-Check python @('-m', 'unittest', 'discover', '-s', 'tool', '-p', 'test_apple_media_kit.py')
+    }
     Invoke-Check dart @('format', '--output=none', '--set-exit-if-changed', 'lib', 'test', 'integration_test', 'third_party/smooth_scroll_multiplatform/lib', 'third_party/flutter_markdown_plus/lib')
     foreach ($package in $packages) {
       Push-Location (Join-Path $repoRoot "packages/$package")

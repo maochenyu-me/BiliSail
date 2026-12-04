@@ -333,7 +333,7 @@ try {
         $abis = @($apk.Entries.FullName | Where-Object { $_ -match '^lib/' } | ForEach-Object { $_.Split('/')[1] } | Sort-Object -Unique)
         if ($abis.Count -ne 1 -or $abis[0] -ne 'arm64-v8a') { throw 'APK contains unexpected native ABIs.' }
       } finally { $apk.Dispose() }
-      $androidVersionCode = Confirm-AndroidApkVersion $package $Version
+      $androidVersionCode = Confirm-AndroidApkVersion $package $Version (Get-AndroidExpectedPackage $androidSigning.Signing)
       Confirm-AndroidMediaNotificationResources $package
       Write-Output "Verified APK manifest: versionName=$buildName, versionCode=$androidVersionCode"
       $androidCertificateSha256 = Invoke-BuildStage 'APK signature validation' { Confirm-AndroidApkSigning $package $androidSigning }

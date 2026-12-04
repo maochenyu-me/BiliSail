@@ -85,7 +85,7 @@ def main() -> None:
                     errors='replace', timeout=10, check=True,
                 ).stdout
                 if not any('mCurrentFocus=' in line and
-                           'dev.bilisail.bilisail.test/' in line
+                           'dev.bilisail.bilisail.debug/' in line
                            for line in focus.splitlines()):
                     self.send_error(409, 'The test application is not foreground')
                     return

@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'android-development.ps1')
 $checks = 0
 function Assert-DevelopmentRejected([string]$Report, [string]$Mode = 'Release') {
@@ -9,7 +9,7 @@ function Assert-DevelopmentRejected([string]$Report, [string]$Mode = 'Release') 
   $script:checks++
 }
 $valid = @(
-  "package: name='dev.bilisail.bilisail.test' versionCode='12104' versionName='1.2.1'"
+  "package: name='dev.bilisail.bilisail.debug' versionCode='12104' versionName='1.2.1'"
   "application-label:'BiliSail 测试版'"
 ) -join "`n"
 $identity = ConvertFrom-AndroidDevelopmentBadging $valid
@@ -17,8 +17,9 @@ if ($identity.PackageId -cne $AndroidDevelopmentPackageId -or $identity.VersionC
   throw 'Valid development APK identity was rejected.'
 }
 $checks++
-Assert-DevelopmentRejected ($valid.Replace('.test', ''))
-Assert-DevelopmentRejected ($valid.Replace('.test', '.primaryswitch'))
+Assert-DevelopmentRejected ($valid.Replace('.debug', ''))
+Assert-DevelopmentRejected ($valid.Replace('.debug', '.fork'))
+Assert-DevelopmentRejected ($valid.Replace('.debug', '.primaryswitch'))
 Assert-DevelopmentRejected ($valid.Replace('BiliSail 测试版', 'BiliSail'))
 Assert-DevelopmentRejected ($valid + "`napplication-debuggable")
 Assert-DevelopmentRejected 'not an APK report'

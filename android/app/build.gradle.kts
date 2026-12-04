@@ -81,10 +81,9 @@ android {
     }
 
     defaultConfig {
-        // BiliSail application identity, shared with the MainActivity namespace.
+        // Fork identity: keep the upstream base id and distinguish by suffix so
+        // upstream BiliSail, the fork release and local test builds can coexist.
         applicationId = "dev.bilisail.bilisail"
-        applicationIdSuffix = if (isDevelopmentBuild) ".test" else null
-        manifestPlaceholders["bilisailAppLabel"] = if (isDevelopmentBuild) "BiliSail 测试版" else "BiliSail"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
@@ -106,7 +105,22 @@ android {
     }
 
     buildTypes {
+        // Local debug/profile builds always carry the .debug identity so they
+        // never collide with the shipped .fork app or with upstream BiliSail.
+        getByName("debug") {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["bilisailAppLabel"] = "BiliSail 测试版"
+        }
+        getByName("profile") {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["bilisailAppLabel"] = "BiliSail 测试版"
+        }
         release {
+            // Test packages (development flag or preview signing) replace debug
+            // installs, so they share the .debug id and the debug key. Only a
+            // shipping release gets the distinct .fork id and fork keystore.
+            applicationIdSuffix = if (isDevelopmentBuild || usePreviewSigning) ".debug" else ".fork"
+            manifestPlaceholders["bilisailAppLabel"] = if (isDevelopmentBuild || usePreviewSigning) "BiliSail 测试版" else "BiliSail Fork"
             signingConfig = signingConfigs.getByName(if (isDevelopmentBuild || usePreviewSigning) "debug" else "release")
         }
     }

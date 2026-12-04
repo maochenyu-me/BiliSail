@@ -104,3 +104,10 @@ function Confirm-AndroidApkSigning([string]$Package, $State) {
   }
   return $sha256
 }
+
+# Fork packaging identity: test packages use the .debug suffix, shipping
+# releases use .fork so upstream BiliSail stays installed side by side.
+function Get-AndroidExpectedPackage([string]$Signing) {
+  if ($Signing -eq 'configured-keystore') { return 'dev.bilisail.bilisail.fork' }
+  return 'dev.bilisail.bilisail.debug'
+}

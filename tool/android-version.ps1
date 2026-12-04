@@ -10,19 +10,19 @@ function Get-AndroidVersionCode([string]$Version) {
   return $code
 }
 
-function ConvertFrom-AndroidApkBadging([string]$Report, [string]$Version) {
+function ConvertFrom-AndroidApkBadging([string]$Report, [string]$Version, [string]$ExpectedPackage = 'dev.bilisail.bilisail.fork') {
   $expectedCode = Get-AndroidVersionCode $Version
   $expectedName = $Version.Split('+')[0]
   $package = [regex]::Match($Report, "(?m)^package: name='([^']+)' versionCode='([0-9]+)' versionName='([^']+)'")
-  if (!$package.Success -or $package.Groups[1].Value -cne 'dev.bilisail.bilisail' -or
+  if (!$package.Success -or $package.Groups[1].Value -cne $ExpectedPackage -or
       $package.Groups[2].Value -cne [string]$expectedCode -or
       $package.Groups[3].Value -cne $expectedName) {
-    throw "APK manifest must contain dev.bilisail.bilisail, versionName=$expectedName, versionCode=$expectedCode. Actual package entry: $($package.Value)"
+    throw "APK manifest must contain $ExpectedPackage, versionName=$expectedName, versionCode=$expectedCode. Actual package entry: $($package.Value)"
   }
   return $expectedCode
 }
 
-function Confirm-AndroidApkVersion([string]$Package, [string]$Version) {
+function Confirm-AndroidApkVersion([string]$Package, [string]$Version, [string]$ExpectedPackage = 'dev.bilisail.bilisail.fork') {
   $sdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME } else { $env:ANDROID_SDK_ROOT }
   if (!$sdkRoot) { throw 'Set ANDROID_HOME or ANDROID_SDK_ROOT to verify the APK version.' }
   $toolName = if ($IsWindows) { 'aapt.exe' } else { 'aapt' }
@@ -33,5 +33,5 @@ function Confirm-AndroidApkVersion([string]$Package, [string]$Version) {
   if (!$tool) { throw 'Android SDK aapt was not found.' }
   $report = & $tool dump badging $Package
   if ($LASTEXITCODE -ne 0) { throw 'Could not read APK manifest version.' }
-  return ConvertFrom-AndroidApkBadging ($report -join [Environment]::NewLine) $Version
+  return ConvertFrom-AndroidApkBadging ($report -join [Environment]::NewLine) $Version $ExpectedPackage
 }

@@ -20,7 +20,7 @@ function Assert-Rejected([string]$Report) {
   $script:checks++
 }
 
-foreach ($packageId in @('dev.bilisail.bilisail', 'dev.bilisail.bilisail.test')) {
+foreach ($packageId in @('dev.bilisail.bilisail.fork', 'dev.bilisail.bilisail.debug')) {
   $report = New-MediaResourceReport $packageId
   Assert-AndroidMediaNotificationResources $report
   $checks++

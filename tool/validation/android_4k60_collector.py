@@ -94,7 +94,7 @@ data_sources {{ config {{ name: "linux.ftrace" ftrace_config {{
  ftrace_events: "power/gpu_frequency"
  atrace_categories: "gfx"
  atrace_categories: "view"
- atrace_apps: "dev.bilisail.bilisail.test"
+ atrace_apps: "dev.bilisail.bilisail.debug"
 }} }} }}
 data_sources {{ config {{ name: "linux.process_stats" process_stats_config {{ scan_all_processes_on_start: true }} }} }}
 data_sources {{ config {{ name: "android.surfaceflinger.frametimeline" }} }}
@@ -128,7 +128,7 @@ def finish(stage):
     with (args.output / f'{stage}.png').open('wb') as screenshot:
         subprocess.run(['adb', '-s', args.device, 'exec-out', 'screencap', '-p'],
                        stdout=screenshot, stderr=subprocess.PIPE, check=True, timeout=15)
-    save(f'{stage}.meminfo.txt', adb('shell', 'dumpsys meminfo dev.bilisail.bilisail.test'))
+    save(f'{stage}.meminfo.txt', adb('shell', 'dumpsys meminfo dev.bilisail.bilisail.debug'))
     save(f'{stage}.codec.txt', adb('shell', 'dumpsys media.codec', check=False))
     if vm_base and isolate_id and stage in starts and starts[stage][1] is not None:
         begin, end = starts[stage]

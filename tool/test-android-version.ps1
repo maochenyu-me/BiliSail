@@ -37,12 +37,12 @@ $checks++
 
 if ((Get-AndroidVersionCode '1.0.2+0') -le (Get-AndroidVersionCode '0.5.7+5')) { throw 'Cannot upgrade the previous release.' }
 $checks++
-$zeroBuild = "package: name='dev.bilisail.bilisail' versionCode='10200' versionName='1.0.2'"
+$zeroBuild = "package: name='dev.bilisail.bilisail.fork' versionCode='10200' versionName='1.0.2'"
 if ((ConvertFrom-AndroidApkBadging $zeroBuild '1.0.2+0') -ne 10200) { throw 'Zero-build APK rejected.' }
 $checks++
 Assert-Rejected { ConvertFrom-AndroidApkBadging ($zeroBuild.Replace("'10200'", "'10201'")) '1.0.2+0' }
 
-$valid = "package: name='dev.bilisail.bilisail' versionCode='5502' versionName='0.5.5' platformBuildVersionName='16'"
+$valid = "package: name='dev.bilisail.bilisail.fork' versionCode='5502' versionName='0.5.5' platformBuildVersionName='16'"
 if ((ConvertFrom-AndroidApkBadging $valid '0.5.5+2') -ne 5502) { throw 'Valid APK rejected.' }
 $checks++
 foreach ($invalidReport in @(
@@ -50,8 +50,9 @@ foreach ($invalidReport in @(
   $valid.Replace("'5502'", "'2002'"), # Old build-number-only encoding.
   $valid.Replace("'5502'", "'2'"),
   $valid.Replace("'0.5.5'", "'0.5.4'"),
-  $valid.Replace("'dev.bilisail.bilisail'", "'another.app'"),
-  $valid.Replace("'dev.bilisail.bilisail'", "'dev.bilisail.bilisail.test'"),
+  $valid.Replace("'dev.bilisail.bilisail.fork'", "'another.app'"),
+  $valid.Replace("'dev.bilisail.bilisail.fork'", "'dev.bilisail.bilisail'"),
+  $valid.Replace("'dev.bilisail.bilisail.fork'", "'dev.bilisail.bilisail.debug'"),
   'not an APK manifest'
 )) { Assert-Rejected { ConvertFrom-AndroidApkBadging $invalidReport '0.5.5+2' } }
 Write-Output "Android version checks passed: $checks"
