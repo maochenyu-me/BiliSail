@@ -188,6 +188,8 @@ final class SettingsController extends AsyncNotifier<AppSettings> {
       update((current) => current.copyWith(cacheImages: value));
   Future<void> setRecordSearchHistory(bool value) =>
       update((current) => current.copyWith(recordSearchHistory: value));
+  Future<void> setSearchTrendingFirst(bool value) =>
+      update((current) => current.copyWith(searchTrendingFirst: value));
   Future<void> setCheckPrereleaseUpdates(bool value) =>
       update((current) => current.copyWith(checkPrereleaseUpdates: value));
   Future<void> setWheelDampingRatio(double value) =>

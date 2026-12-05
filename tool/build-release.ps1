@@ -322,9 +322,11 @@ try {
     }
     'android-arm64' {
       Invoke-BuildStage 'Flutter Android build' {
-        # Give Maven repositories time to recover after Flutter retries Gradle.
+        # Maven Central rate-limits shared CI addresses with 429 and the window
+        # outlasts Flutter's own short Gradle retries. Wait on a minute scale
+        # before the next full build.
         $buildArgs = @('build', 'apk', '--target-platform', 'android-arm64', '--split-per-abi') + $versionArgs
-        Invoke-BuildDependencyCommand flutter $buildArgs -RetryDelaySeconds 30
+        Invoke-BuildDependencyCommand flutter $buildArgs -RetryDelaySeconds 90 -MaxAttempts 4
       }
       $package = Join-Path $releaseDir "$name.apk"
       Invoke-BuildStage 'APK artifact copy' { Copy-Item -LiteralPath 'build/app/outputs/flutter-apk/app-arm64-v8a-release.apk' -Destination $package }

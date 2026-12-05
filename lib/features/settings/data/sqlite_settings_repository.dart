@@ -12,7 +12,7 @@ import '../domain/settings_repository.dart';
 
 class SqliteSettingsRepository implements SettingsRepository {
   static const _snapshotKey = 'preferences.v1';
-  static const _snapshotVersion = 71;
+  static const _snapshotVersion = 72;
   static const _firstDouyinSnapshotVersion = 62;
 
   SqliteSettingsRepository(
@@ -132,6 +132,7 @@ class SqliteSettingsRepository implements SettingsRepository {
       closeTabOnDoubleClick: boolean('closeTabOnDoubleClick', false),
       cacheImages: boolean('cacheImages', true),
       recordSearchHistory: boolean('recordSearchHistory', true),
+      searchTrendingFirst: boolean('searchTrendingFirst', false),
       checkPrereleaseUpdates: boolean('checkPrereleaseUpdates', false),
       wheelDampingRatio: number('wheelDampingRatio', 1.3),
       wheelScrollAnimation:
@@ -422,6 +423,7 @@ class SqliteSettingsRepository implements SettingsRepository {
         'allowConcurrentPlayback': value.allowConcurrentPlayback,
         'cacheImages': value.cacheImages,
         'recordSearchHistory': value.recordSearchHistory,
+        'searchTrendingFirst': value.searchTrendingFirst,
         'checkPrereleaseUpdates': value.checkPrereleaseUpdates,
         'wheelDampingRatio': value.wheelDampingRatio,
         'wheelScrollAnimation': value.wheelScrollAnimation.name,

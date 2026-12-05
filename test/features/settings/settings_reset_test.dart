@@ -80,6 +80,7 @@ void main() {
           font: AppFontPreference.installed,
           systemFontFamily: 'Custom font',
           cacheImages: false,
+          searchTrendingFirst: true,
           checkPrereleaseUpdates: true,
           wheelDampingRatio: .5,
           wheelScrollAnimation: WheelScrollAnimation.spring,
@@ -167,6 +168,7 @@ void main() {
         expect(settings.defaultDynamicTab, DynamicPageTab.dynamic);
         expect(settings.responsiveLayout.playbackSidebarWidth, 380);
         expect(settings.checkPrereleaseUpdates, isFalse);
+        expect(settings.searchTrendingFirst, isFalse);
         expect(settings.navigationMode, defaults.navigationMode);
         expect(
           settings.recommendations.source,

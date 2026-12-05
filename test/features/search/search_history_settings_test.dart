@@ -66,6 +66,38 @@ void main() {
     await controller.resetToDefaults();
     expect(repository.saved.recordSearchHistory, isTrue);
   });
+
+  test('trending-first defaults off and persists the chosen order', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = SqliteSettingsRepository(database);
+    expect(AppSettings().searchTrendingFirst, isFalse);
+    expect(const AppSettings.defaults().searchTrendingFirst, isFalse);
+    expect((await repository.load()).searchTrendingFirst, isFalse);
+    for (final invalid in <Object?>[null, 1, 'true']) {
+      await database.writeSetting(
+        'preferences.v1',
+        jsonEncode({'searchTrendingFirst': invalid, 'theme': 'dark'}),
+      );
+      final loaded = await repository.load();
+      expect(loaded.searchTrendingFirst, isFalse);
+      expect(loaded.theme, AppThemePreference.dark);
+    }
+    await repository.save(
+      AppSettings(searchTrendingFirst: true, recordSearchHistory: false),
+    );
+    final loaded = await SqliteSettingsRepository(database).load();
+    expect(loaded.searchTrendingFirst, isTrue);
+    expect(loaded.recordSearchHistory, isFalse);
+    expect(
+      loaded
+          .copyWith(theme: AppThemePreference.light)
+          .normalized()
+          .searchTrendingFirst,
+      isTrue,
+    );
+    expect(database.schemaVersion, 4);
+  });
 }
 
 final class _Settings implements SettingsRepository {
