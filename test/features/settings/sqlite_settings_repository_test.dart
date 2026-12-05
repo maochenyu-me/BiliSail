@@ -1430,7 +1430,7 @@ void main() {
       expect(migrated.systemFontFamily, 'Microsoft YaHei');
       expect(jsonDecode((await database.readSetting('preferences.v1'))!), {
         ...legacy,
-        'schemaVersion': 71,
+        'schemaVersion': 72,
         'font': 'douyinSans',
       });
 
