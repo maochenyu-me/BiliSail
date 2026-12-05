@@ -21,6 +21,7 @@ $cases = @(
   @{ Message = 'success'; Failures = 0; Attempts = 1; Rejected = $false },
   @{ Message = $gradleRateLimit; Failures = 1; Attempts = 2; Rejected = $false },
   @{ Message = $gradleRateLimit; Failures = 9; Attempts = 3; Rejected = $true },
+  @{ Message = $gradleRateLimit; Failures = 2; Attempts = 3; Rejected = $false },
   @{ Message = "Could not GET 'https://example.invalid/plugin.pom'. Received status code 503 from server: Service Unavailable"; Failures = 1; Attempts = 2; Rejected = $false },
   @{ Message = "Could not GET 'https://example.invalid/plugin.pom'. Received status code 403 from server: Forbidden"; Failures = 9; Attempts = 1; Rejected = $true },
   @{ Message = 'Server returned HTTP response code: 504 for URL: https://example.invalid/gradle.zip'; Failures = 1; Attempts = 2; Rejected = $false },

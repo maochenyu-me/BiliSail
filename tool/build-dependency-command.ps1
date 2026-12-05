@@ -3,8 +3,8 @@ function Invoke-BuildDependencyCommand {
   param(
     [Parameter(Mandatory)][string]$Executable,
     [string[]]$Parameters = @(),
-    [ValidateRange(1, 3)][int]$MaxAttempts = 3,
-    [ValidateRange(0, 30)][int]$RetryDelaySeconds = 5
+    [ValidateRange(1, 5)][int]$MaxAttempts = 3,
+    [ValidateRange(0, 120)][int]$RetryDelaySeconds = 5
   )
   $PSNativeCommandUseErrorActionPreference = $false
   for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
