@@ -9,7 +9,6 @@ import '../../../shared/data/video_access_mapper.dart';
 import '../../../core/network/api_requests.dart';
 import '../../../domain/page_result.dart';
 import '../../../domain/request_cancellation.dart';
-import '../../../domain/responsive_layout_settings.dart';
 import '../../../domain/video.dart';
 import '../../../domain/recommendation_settings.dart';
 import '../../../domain/app_failure.dart';
@@ -25,6 +24,7 @@ class ApiFeedRepository
         RankingFeedRepository,
         RecommendationPublicationTimeRepository,
         AppRecommendationFeedRepository,
+        AppRecommendationCoverRepository,
         DesktopRecommendationFeedRepository,
         FeaturedFeedRepository,
         RecommendationReportingRepository,
@@ -82,6 +82,8 @@ class ApiFeedRepository
             cardType: e.card.cardType,
             cardGoto: e.card.cardGoto,
             freshType: e.card.freshType,
+            appCardFields: e.card.appReportFields,
+            viewport: e.viewport,
             position: e.card.responsePosition ?? e.position,
             row: e.row,
             column: e.column,
@@ -254,7 +256,8 @@ class ApiFeedRepository
     try {
       result = await AppRecommendationClient(api).load(
         cursor: request.cursor,
-        standardCover: request.coverRatio == CardCoverRatio.standard,
+        // The homepage uses the Pegasus double-column feed for both display ratios.
+        standardCover: true,
         reason: switch (request.reason) {
           AppRecommendationLoadReason.initial =>
             ApiAppRecommendationLoadReason.initial,
@@ -285,11 +288,20 @@ class ApiFeedRepository
     if (identity.revision != store.revision) {
       throw const ApiFailure(ApiFailureCategory.cancelled, 'app_recommended');
     }
+    const batchSize = BiliApiClient.maximumVideoCoverBatchSize;
+    final coverBatches = [
+      for (var start = 0; start < result.items.length; start += batchSize)
+        List<String>.unmodifiable({
+          for (final item in result.items.skip(start).take(batchSize))
+            if (item.video.bvid.isNotEmpty) item.video.bvid,
+        }),
+    ];
     return PageResult(
       hasMore: result.hasMore,
       nextCursor: result.nextCursor,
       items: List.unmodifiable(
-        result.items.map((item) {
+        result.items.indexed.map((entry) {
+          final (index, item) = entry;
           final video = item.video;
           final trackId = item.trackId;
           final isVideo = video.bvid.isNotEmpty;
@@ -340,19 +352,27 @@ class ApiFeedRepository
               goto: item.goto ?? item.cardGoto,
               cardGoto: item.cardGoto,
               cardType: item.cardType,
+              appCoverBatch: isVideo
+                  ? coverBatches[index ~/ batchSize]
+                  : const [],
               trackId: item.cardTrackId ?? trackId ?? '',
               clickTrackId: item.clickTrackId,
               responsePosition: item.responsePosition,
+              appReportFields: item.reportFields,
               cid: video.previewCid,
             ),
             recommendationTarget: target,
             recommendationPlayback:
-                trackId != null && (targetVideo != null || episodeId != null)
+                (trackId != null || identity.accountMid != null) &&
+                    (targetVideo != null || episodeId != null)
                 ? RecommendationPlaybackContext(
                     videoId: targetVideo ?? '',
                     episodeId: episodeId,
                     trackId: trackId,
-                    sessionEpoch: requests.sessionEpoch,
+                    sessionEpoch: epoch,
+                    appIdentityRevision: identity.accountMid == null
+                        ? null
+                        : identity.revision,
                   )
                 : null,
             title: video.title,
@@ -394,6 +414,15 @@ class ApiFeedRepository
       ),
     );
   }, cancellation: cancellation);
+
+  @override
+  Future<Map<String, Uri>> loadWideCovers(
+    List<String> bvids, {
+    required RequestCancellation cancellation,
+  }) => requests.run(
+    (context) => api.getVideoWideCoverUrls(bvids, context: context),
+    cancellation: cancellation,
+  );
 
   @override
   Future<DateTime?> loadPublicationTime(

@@ -167,12 +167,6 @@ final class AppRecommendationClient {
     }
     final title = entry['title'];
     if (bvid == null || title is! String || title.trim().isEmpty) return null;
-    final reason = _text(entry['rcmd_reason']);
-    final followReason = const {'已关注', '新关注'}.contains(reason);
-    final followed =
-        entry['is_followed'] == 1 ||
-        entry['is_followed'] == true ||
-        followReason;
     final reasons = <ApiAppFeedbackReason>[];
     final groups = entry['three_point_v2'];
     if (groups is List) {
@@ -206,7 +200,7 @@ final class AppRecommendationClient {
     final liveRoomId = isVideo ? null : _liveRoomId(navigation);
     final isLive =
         cardGoto == 'live' || entry['goto'] == 'live' || liveRoomId != null;
-    String? track(Object? value) =>
+    String? boundedText(Object? value) =>
         value is String &&
             value.isNotEmpty &&
             value.length <= 2048 &&
@@ -214,7 +208,23 @@ final class AppRecommendationClient {
         ? value
         : null;
     String? label(Object? value) =>
-        value is String && value.length <= 64 ? track(value) : null;
+        value is String && value.length <= 64 ? boundedText(value) : null;
+    final styleText = boundedText(_map(entry['rcmd_reason_style'])['text']);
+    final styledReason = _text(styleText);
+    final legacyReason = _text(entry['rcmd_reason']);
+    const followLabels = {'已关注', '新关注'};
+    String? displayReason(String? text) =>
+        followLabels.contains(text) || text == '竖屏' ? null : text;
+    final singleCoverVideo =
+        !standardCover &&
+        isVideo &&
+        entry['card_type'] == 'large_cover_single_v9';
+    final followed =
+        entry['is_followed'] == 1 ||
+        entry['is_followed'] == true ||
+        (singleCoverVideo && _singleCoverFollowed(entry, args)) ||
+        followLabels.contains(styledReason) ||
+        followLabels.contains(legacyReason);
     final trackValues = navigation?.queryParametersAll['trackid'];
     final cover = _image(entry['cover']);
     // Pegasus supplies the small card's cover in the requested layout.
@@ -225,14 +235,28 @@ final class AppRecommendationClient {
       goto: label(entry['goto']),
       cardType: label(entry['card_type']),
       responsePosition: position,
-      cardTrackId: track(entry['track_id']),
-      clickTrackId: track(args['track_id']),
+      reportFields: Map.unmodifiable(<String, String>{
+        'style': standardCover ? '2' : '3',
+        'title': ?boundedText(title),
+        'up_id': ?_id(args['up_id']),
+        'rid': ?_id(args['rid']),
+        'tid': ?_id(args['tid']),
+        'state': ?label(args['state']),
+        'from_type': ?label(entry['from_type']),
+        'card_rel_id': ?boundedText(entry['pos_rec_unique_id']),
+        'card_material_id': ?_id(entry['material_id']),
+        'rcmd_reason': ?styleText,
+      }),
+      cardTrackId: boundedText(entry['track_id']),
+      clickTrackId: boundedText(args['track_id']),
       param: param,
       navigationUri: navigation,
       liveRoomId: liveRoomId,
       trackId:
-          (trackValues?.length == 1 ? track(trackValues?.single) : null) ??
-          track(entry['track_id']),
+          (trackValues?.length == 1
+              ? boundedText(trackValues?.single)
+              : null) ??
+          boundedText(entry['track_id']),
       reasons: List.unmodifiable(reasons),
       video: ApiVideoSummary(
         bvid: bvid,
@@ -258,9 +282,26 @@ final class AppRecommendationClient {
         publishedAt: _publishedAt(entry['pubdate']),
         categoryName: args['tname'] is String ? args['tname'] as String : null,
         isFollowed: followed ? true : null,
-        recommendationReason: followReason || reason == '竖屏' ? null : reason,
+        recommendationReason:
+            displayReason(styledReason) ?? displayReason(legacyReason),
       ),
     );
+  }
+
+  static bool _singleCoverFollowed(
+    Map<String, Object?> entry,
+    Map<String, Object?> args,
+  ) {
+    // Pegasus checks the uploader selection, then the card args, then is_atten.
+    for (final value in [
+      _map(entry['up_args'])['selected'],
+      args['is_follow'],
+      entry['is_atten'],
+    ]) {
+      if (value == true || value == 1) return true;
+      if (value == false || value == 0) return false;
+    }
+    return false;
   }
 
   static String? _liveRoomId(Uri? uri) {

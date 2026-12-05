@@ -336,14 +336,16 @@ final class BiliApiClient {
     };
     final passport = passportPaths.contains(path);
     final coin = path == '/x/v2/view/coin/add';
-    if (!passport && !coin && !feedPaths.contains(path)) {
+    final heartbeat = path == '/x/report/heartbeat/mobile';
+    if (!passport && !coin && !heartbeat && !feedPaths.contains(path)) {
       throw ArgumentError('Unsupported App destination');
     }
     if (!RegExp(r'^[A-Za-z0-9_-]{16,128}$').hasMatch(buvid)) {
       throw ArgumentError('Invalid App device identity');
     }
     final feedback = path.startsWith('/x/feed/dislike');
-    if ((feedback || coin) && (accessToken == null || accessToken.isEmpty)) {
+    if ((feedback || coin || heartbeat) &&
+        (accessToken == null || accessToken.isEmpty)) {
       throw ApiFailure(ApiFailureCategory.authentication, endpoint);
     }
     if (appAccountMid != null &&
@@ -374,7 +376,7 @@ final class BiliApiClient {
       'Accept': 'application/json',
       'User-Agent': AndroidPhoneProfile.userAgentFor(device),
       'buvid': buvid,
-      'app-key': 'android64',
+      'app-key': AndroidPhoneProfile.appKeyHeader,
       'env': 'prod',
       if (coin) ...{
         'referer': 'https://www.bilibili.com/',
@@ -388,12 +390,16 @@ final class BiliApiClient {
         ),
     };
     final uri = Uri.https(
-      passport ? 'passport.bilibili.com' : 'app.bilibili.com',
+      passport
+          ? 'passport.bilibili.com'
+          : heartbeat
+          ? 'api.bilibili.com'
+          : 'app.bilibili.com',
       path,
     );
     _riskControl.check(uri, endpoint, epoch, _clock());
     ApiHttpResponse response;
-    if (passport || coin) {
+    if (passport || coin || heartbeat) {
       final transport = _transport;
       if (transport is! ApiFormTransport) {
         throw ApiFailure(ApiFailureCategory.unavailable, endpoint);
@@ -453,7 +459,9 @@ final class BiliApiClient {
       }
     }
     final value = _decodeJson(response, endpoint);
-    return coin || value == null ? const {} : _map(value, endpoint);
+    return coin || heartbeat || value == null
+        ? const {}
+        : _map(value, endpoint);
   }
 
   /// Passport login responses retain explicit captcha and verification states.
@@ -500,14 +508,14 @@ final class BiliApiClient {
       'Accept': 'application/json',
       'User-Agent': device == null
           ? webUserAgent
-          : AppProfile.userAgentFor(device),
+          : AndroidPhoneProfile.userAgentFor(device),
       // This Web registration endpoint chooses Geetest 4 when given App buvid
       // headers. Like the reference flow, request its Web/fullpage registration
       // separately, then use that registration's token for the signed SMS form.
       if (!isCaptchaRegistration) ...{
         'buvid': buvid,
         'env': 'prod',
-        'app-key': 'android_hd',
+        'app-key': AndroidPhoneProfile.appKeyHeader,
         'x-bili-trace-id': '${_appRandomHex(16)}:${_appRandomHex(8)}:0:0',
         'x-bili-aurora-eid': '',
         'x-bili-aurora-zone': '',
@@ -527,7 +535,7 @@ final class BiliApiClient {
               uri,
               fields: isCaptchaRegistration
                   ? parameters
-                  : AppProfile.sign(parameters, _clock()),
+                  : AndroidPhoneProfile.sign(parameters, _clock()),
               headers: headers,
               timeout: budget,
               cancellation: active.cancellation,
@@ -2252,6 +2260,7 @@ final class BiliApiClient {
   }
 
   Uri get _videoCoverCardsUri => _api.replace(path: '/x/article/cards');
+  static const maximumVideoCoverBatchSize = 30;
 
   Duration get videoCover43Cooldown => _riskControl.remaining(
     _videoCoverCardsUri,
@@ -2262,12 +2271,23 @@ final class BiliApiClient {
   Future<Map<String, Uri>> getVideoCover43Urls(
     Iterable<String> bvids, {
     ApiRequestContext? context,
+  }) => _getVideoCoverUrls(bvids, wide: false, context: context);
+
+  Future<Map<String, Uri>> getVideoWideCoverUrls(
+    Iterable<String> bvids, {
+    ApiRequestContext? context,
+  }) => _getVideoCoverUrls(bvids, wide: true, context: context);
+
+  Future<Map<String, Uri>> _getVideoCoverUrls(
+    Iterable<String> bvids, {
+    required bool wide,
+    ApiRequestContext? context,
   }) async {
-    const endpoint = 'video_covers_43';
+    final endpoint = wide ? 'video_covers_wide' : 'video_covers_43';
     const maxBytes = 512 * 1024;
     final requested = bvids.toSet();
     if (requested.isEmpty) return const {};
-    if (requested.length > 30 ||
+    if (requested.length > maximumVideoCoverBatchSize ||
         requested.any((id) => !RegExp(r'^BV[0-9A-Za-z]{10}$').hasMatch(id))) {
       throw ArgumentError('Expected up to 30 valid BV IDs');
     }
@@ -2290,7 +2310,7 @@ final class BiliApiClient {
       includeWebIdentity: false,
     );
     if (response.body.length > maxBytes) {
-      throw const ApiFailure(ApiFailureCategory.protocol, endpoint);
+      throw ApiFailure(ApiFailureCategory.protocol, endpoint);
     }
     final value = _decodeJson(response, endpoint);
     if (value == null) return const {};
@@ -2299,7 +2319,7 @@ final class BiliApiClient {
       final card = _optionalMap(entry);
       final id = _string(card?['bvid']);
       if (id == null || !requested.contains(id)) continue;
-      final cover = _cover43Uri(card?['cover43']);
+      final cover = _coverUri(card?[wide ? 'pic' : 'cover43']);
       if (cover != null) covers[id] = cover;
     }
     return Map.unmodifiable(covers);
@@ -3899,8 +3919,8 @@ final class BiliApiClient {
       ).replaceAll(RegExp(r'<[^>]*>'), ''),
       coverUrl: _uri(data['pic']),
       cover43Url:
-          _cover43Uri(data['cover43']) ??
-          (endpoint == 'recommended' ? _cover43Uri(data['pic_4_3']) : null),
+          _coverUri(data['cover43']) ??
+          (endpoint == 'recommended' ? _coverUri(data['pic_4_3']) : null),
       ownerName: _string(owner?['name']) ?? _string(data['author']) ?? '',
       ownerMid: _userMid(owner?['mid'] ?? data['mid']),
       ownerAvatarUrl: _uri(owner?['face'] ?? data['upic']),
@@ -4043,7 +4063,7 @@ final class BiliApiClient {
     return null;
   }
 
-  static Uri? _cover43Uri(Object? value) {
+  static Uri? _coverUri(Object? value) {
     final url = _uri(value);
     return url != null && url.host.isNotEmpty && url.userInfo.isEmpty
         ? url

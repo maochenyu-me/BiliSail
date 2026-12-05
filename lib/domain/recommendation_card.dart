@@ -11,6 +11,8 @@ final class RecommendationCard {
     this.cid,
     this.clickTrackId,
     this.responsePosition,
+    this.appReportFields = const {},
+    this.appCoverBatch = const [],
     this.freshType,
     this.cardType,
     this.cardGoto,
@@ -22,6 +24,11 @@ final class RecommendationCard {
   final String id, goto, trackId;
   final String? cid, cardType, cardGoto, clickTrackId;
   final int? responsePosition;
+
+  final Map<String, String> appReportFields;
+
+  /// Shared by video cards from the same App feed response for artwork lookup.
+  final List<String> appCoverBatch;
   final int? freshType;
 }
 
@@ -34,4 +41,5 @@ typedef RecommendationEvent = ({
   int row,
   int column,
   int timestamp,
+  ({int width, int height})? viewport,
 });
