@@ -146,6 +146,7 @@ final class AppSettings {
     this.systemFontFamily = '',
     this.cacheImages = true,
     this.recordSearchHistory = true,
+    this.searchTrendingFirst = false,
     this.checkPrereleaseUpdates = false,
     this.wheelDampingRatio = 1.3,
     this.wheelScrollAnimation = defaultWheelScrollAnimation,
@@ -269,6 +270,7 @@ final class AppSettings {
        systemFontFamily = '',
        cacheImages = true,
        recordSearchHistory = true,
+       searchTrendingFirst = false,
        checkPrereleaseUpdates = false,
        wheelDampingRatio = 1.3,
        wheelScrollAnimation = defaultWheelScrollAnimation,
@@ -360,6 +362,9 @@ final class AppSettings {
   String? get fontFamily => font.resolveFamily(systemFontFamily);
   final bool cacheImages;
   final bool recordSearchHistory;
+
+  /// Puts the trending list above the search history block on the search page.
+  final bool searchTrendingFirst;
   final bool checkPrereleaseUpdates;
 
   /// Mouse-wheel spring damping ratio; 1 is critically damped.
@@ -486,6 +491,7 @@ final class AppSettings {
     String? systemFontFamily,
     bool? cacheImages,
     bool? recordSearchHistory,
+    bool? searchTrendingFirst,
     bool? checkPrereleaseUpdates,
     double? wheelDampingRatio,
     WheelScrollAnimation? wheelScrollAnimation,
@@ -586,6 +592,7 @@ final class AppSettings {
     systemFontFamily: systemFontFamily ?? this.systemFontFamily,
     cacheImages: cacheImages ?? this.cacheImages,
     recordSearchHistory: recordSearchHistory ?? this.recordSearchHistory,
+    searchTrendingFirst: searchTrendingFirst ?? this.searchTrendingFirst,
     checkPrereleaseUpdates:
         checkPrereleaseUpdates ?? this.checkPrereleaseUpdates,
     wheelDampingRatio: wheelDampingRatio ?? this.wheelDampingRatio,

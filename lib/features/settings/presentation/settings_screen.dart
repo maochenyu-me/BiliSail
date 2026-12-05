@@ -527,6 +527,12 @@ final class _SettingsCategoryPageState
                             '首次进入动态页时打开所选标签，本次运行内保留手动切换；修改此设置后，下次进入动态页生效。',
                             style: TextStyle(fontSize: 12),
                           ),
+                          _toggle(
+                            '热搜榜置于搜索历史上方',
+                            s.searchTrendingFirst,
+                            controller.setSearchTrendingFirst,
+                            '开启后搜索页先显示热搜，搜索历史及其记录开关移到热搜下方。',
+                          ),
                           _choices('应用主题', s.theme, const {
                             AppThemePreference.system: '跟随系统',
                             AppThemePreference.light: '浅色',

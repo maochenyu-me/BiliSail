@@ -14,6 +14,9 @@ final searchHistoryScopeProvider = Provider<String>((ref) => 'guest');
 final searchHistoryRecordingProvider = Provider<bool>((ref) => true);
 final searchHistoryRecordingWriterProvider =
     Provider<Future<void> Function(bool)?>((ref) => null);
+
+/// Puts the trending list above the history block on the search page.
+final searchTrendingFirstProvider = Provider<bool>((ref) => false);
 final searchSuggestionsProvider = FutureProvider.autoDispose
     .family<List<String>, String>((ref, query) async {
       ref.watch(searchHistoryScopeProvider);

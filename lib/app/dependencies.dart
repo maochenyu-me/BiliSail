@@ -695,6 +695,13 @@ class AppDependencies {
                   .read(settingsControllerProvider.notifier)
                   .setRecordSearchHistory(enabled),
         ),
+        searchTrendingFirstProvider.overrideWith(
+          (ref) => ref.watch(
+            settingsControllerProvider.select(
+              (state) => state.asData?.value.searchTrendingFirst ?? false,
+            ),
+          ),
+        ),
         searchDiscoveryRepositoryProvider.overrideWithValue(
           SqliteSearchDiscoveryRepository(
             database,
