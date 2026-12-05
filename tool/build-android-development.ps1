@@ -27,7 +27,15 @@ try {
     & adb -s $DeviceId shell svc power stayon usb
     & adb -s $DeviceId shell input keyevent KEYCODE_WAKEUP
   }
-  if (!$SkipMuxBuild) { & (Join-Path $PSScriptRoot 'build-download-mux.ps1') -Target android-arm64 }
+  if (!$SkipMuxBuild) {
+    # Forward the local toolchain overrides. Relying on build-download-mux.ps1
+    # parameter defaults silently falls back to C:\msys64 when MSYS2 lives
+    # elsewhere, and the failure surfaces as a confusing bash resolution error.
+    $muxArgs = @{ Target = 'android-arm64' }
+    if ($env:BILI_MUX_MSYS_ROOT) { $muxArgs.MsysRoot = $env:BILI_MUX_MSYS_ROOT }
+    if ($env:ANDROID_NDK_HOME) { $muxArgs.AndroidNdk = $env:ANDROID_NDK_HOME }
+    & (Join-Path $PSScriptRoot 'build-download-mux.ps1') @muxArgs
+  }
   $version = (Select-String -LiteralPath 'pubspec.yaml' -Pattern '^version:\s*(\S+)\s*$').Matches.Groups[1].Value
   $expectedCode = Get-AndroidVersionCode $version
   $buildMode = $Mode.ToLowerInvariant()

@@ -5,6 +5,13 @@ param(
   [ValidateSet('Build', 'Identity', 'Archive')][string]$Mode = 'Build'
 )
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 has no $IsWindows automatic variable (that arrived with
+# PowerShell 6). Without it the Windows branch below is skipped and bash resolves
+# through PATH, which hits the WSL stub instead of the MSYS2 shell.
+if (!(Get-Variable -Name IsWindows -ErrorAction SilentlyContinue)) {
+  $IsWindows = [Runtime.InteropServices.RuntimeInformation]::IsOSPlatform(
+    [Runtime.InteropServices.OSPlatform]::Windows)
+}
 $repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $buildScript = Join-Path $repoRoot 'packages/bili_mux/tool/build.sh'
 $cacheEnabled = $Mode -eq 'Build' -and $env:BILISAIL_MUX_CACHE -eq 'true'
