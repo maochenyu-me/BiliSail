@@ -20,6 +20,13 @@
 | CI 测试包（push／PR／release 预览签名） | `dev.bilisail.bilisail.debug` | BiliSail 测试版 | 临时 debug key |
 | 正式包 | `dev.bilisail.bilisail.fork` | BiliSail Fork | 仓库固定 fork keystore |
 
+正式包签名信息（2026-12-05 配置）：
+
+- keystore `release.jks`，PKCS12，4096-bit RSA，alias `bilisail-fork`，有效期 36500 天。
+- 证书 SHA-256：`232619060b429ccb796201d0e648b8372d2ec31377bcf575fae3fabe217d205c`。
+- GitHub 仓库配置：secrets `ANDROID_KEYSTORE_BASE64`／`ANDROID_KEYSTORE_PASSWORD`／`ANDROID_KEY_ALIAS`／`ANDROID_KEY_PASSWORD`，variable `ANDROID_SIGNING_CERTIFICATE_SHA256`（上列指纹，小写无冒号，供 `Confirm-AndroidApkSigning` 校验）。
+- keystore 是正式包唯一身份，**不在仓库内**，须离线多份备份；丢失后同包名新版本无法覆盖升级，用户需卸载重装并丢数据。轮换须同步更新全部四项 secret、variable 与本文件。
+
 - 三者与上游 `dev.bilisail.bilisail` 互不覆盖，可同机并存；账号、数据库、缓存按包名天然隔离。
 - 测试包与正式包签名不同，**不可互相覆盖升级**；切换身份须卸载重装，会丢失该包名下的本地数据。
 - `namespace` 保持 `dev.bilisail.bilisail` 不变，Kotlin 源码与 `activity-alias` 的绝对组件名不随之改动。
