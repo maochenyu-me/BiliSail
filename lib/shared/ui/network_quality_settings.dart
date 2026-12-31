@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/settings/domain/app_settings.dart';
+// 二改开始：设置页搜索锚点支持
+import '../../features/settings/presentation/settings_search_anchor.dart';
+// 二改结束
 import 'settings_group.dart';
 
 /// Shared by the main settings page and the in-player dialog.
@@ -51,32 +54,46 @@ class NetworkQualitySettings extends StatelessWidget {
           ),
         ),
       );
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(title, style: Theme.of(context).textTheme.titleSmall),
-          ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 560 ||
-                  MediaQuery.textScalerOf(context).scale(14) > 18) {
-                return Column(children: [wifi, mobile]);
-              }
-              return Row(
-                children: [
-                  Expanded(child: wifi),
-                  const SizedBox(width: 24),
-                  Expanded(child: mobile),
-                ],
-              );
-            },
-          ),
-        ],
+      // 二改开始：设置页搜索锚点支持
+      return SettingsSearchAnchor(
+        id: live ? 'quality.liveQuality' : 'quality.videoQuality',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+            ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final wifiTile = SettingsSearchAnchor(
+                  id: live ? 'quality.liveWifi' : 'quality.videoWifi',
+                  child: wifi,
+                );
+                final mobileTile = SettingsSearchAnchor(
+                  id: live ? 'quality.liveMobile' : 'quality.videoMobile',
+                  child: mobile,
+                );
+                if (constraints.maxWidth < 560 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 18) {
+                  return Column(children: [wifiTile, mobileTile]);
+                }
+                return Row(
+                  children: [
+                    Expanded(child: wifiTile),
+                    const SizedBox(width: 24),
+                    Expanded(child: mobileTile),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
       );
+      // 二改结束
     }
 
+    // 二改开始：设置页搜索锚点支持
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -86,30 +103,37 @@ class NetworkQualitySettings extends StatelessWidget {
           '打开新内容时按网络选择，直播「自动」由服务端决定。实际清晰度受片源和权限限制。',
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('B站定向流量支持'),
-          subtitle: const Text(
-            '已开通套餐时，可在移动数据下为点播和下载尝试 B站代理或 TF 镜像。失败后会回退普通线路，可能消耗通用流量。',
-          ),
-          value: settings.directedTrafficEnabled,
-          onChanged: (value) => unawaited(
-            onUpdate((s) => s.copyWith(directedTrafficEnabled: value)),
+        SettingsSearchAnchor(
+          id: 'quality.directedTraffic',
+          child: SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('B站定向流量支持'),
+            subtitle: const Text(
+              '已开通套餐时，可在移动数据下为点播和下载尝试 B站代理或 TF 镜像。失败后会回退普通线路，可能消耗通用流量。',
+            ),
+            value: settings.directedTrafficEnabled,
+            onChanged: (value) => unawaited(
+              onUpdate((s) => s.copyWith(directedTrafficEnabled: value)),
+            ),
           ),
         ),
-        const ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          title: Text('B站定向流量说明'),
-          children: [
-            Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: Text(
-                '仅在 CDN 设为「自动」或「优先常规 CDN」时生效，不影响直播。播放信息可查看音视频起播线路。第三方客户端、热点、VPN 或部分内容可能消耗通用流量，实际抵扣以运营商明细为准。',
+        const SettingsSearchAnchor(
+          id: 'quality.directedTrafficInfo',
+          child: ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text('B站定向流量说明'),
+            children: [
+              Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  '仅在 CDN 设为「自动」或「优先常规 CDN」时生效，不影响直播。播放信息可查看音视频起播线路。第三方客户端、热点、VPN 或部分内容可能消耗通用流量，实际抵扣以运营商明细为准。',
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
+    // 二改结束
   }
 }

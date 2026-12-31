@@ -50,6 +50,10 @@ import 'quick_setup_screen.dart';
 import 'recommendation_settings_section.dart';
 import 'responsive_layout_settings_controls.dart';
 import 'settings_directory.dart';
+// 二改开始：设置页搜索
+import 'settings_search_anchor.dart';
+import 'settings_search_index.dart';
+// 二改结束
 import 'settings_theme_picker.dart';
 import 'shortcut_settings_section.dart';
 
@@ -87,6 +91,127 @@ final class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       ? _imageCache
       : null;
   SettingsCategory? _requested;
+
+  // 二改开始：设置页搜索状态与定位逻辑
+  final _searchController = TextEditingController();
+  final _searchFocus = FocusNode(debugLabel: 'settings-search');
+  String _searchQuery = '';
+  String? _highlightedSearchId;
+  Timer? _highlightTimer;
+  Timer? _searchRetryTimer;
+  int _searchGeneration = 0;
+  final _searchKeys = <String, GlobalKey>{
+    for (final entry in settingsSearchEntries)
+      entry.id: GlobalKey(debugLabel: 'settings-search-${entry.id}'),
+  };
+
+  void _onSearchChanged(String value) {
+    setState(() => _searchQuery = value);
+  }
+
+  void _clearSearch({bool unfocus = true}) {
+    _searchController.clear();
+    if (unfocus) _searchFocus.unfocus();
+    if (_searchQuery.isNotEmpty) setState(() => _searchQuery = '');
+  }
+
+  void _highlightSearchEntry(String? id) {
+    _highlightTimer?.cancel();
+    if (!mounted || _highlightedSearchId == id) return;
+    setState(() => _highlightedSearchId = id);
+    if (id == null) return;
+    _highlightTimer = Timer(const Duration(milliseconds: 1800), () {
+      if (!mounted || _highlightedSearchId != id) return;
+      setState(() => _highlightedSearchId = null);
+    });
+  }
+
+  void _selectSearchResult(SettingsSearchEntry entry) {
+    _highlightTimer?.cancel();
+    _searchRetryTimer?.cancel();
+    final generation = ++_searchGeneration;
+    _searchController.clear();
+    _searchFocus.unfocus();
+    _pendingAnchor = null;
+    _requested = entry.category;
+    setState(() {
+      _searchQuery = '';
+      _highlightedSearchId = null;
+    });
+    final onChanged = widget.onCategoryChanged;
+    if (onChanged == null) {
+      setState(() {
+        _category = entry.category;
+        _detail = true;
+      });
+    } else {
+      onChanged(entry.category);
+    }
+    _scheduleSearchReveal(entry, generation, 0);
+  }
+
+  void _scheduleSearchReveal(
+    SettingsSearchEntry entry,
+    int generation,
+    int attempt,
+  ) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _searchGeneration) return;
+      final target = _searchKeys[entry.id]?.currentContext;
+      if (target != null && WorkspaceActivity.isActive(target)) {
+        _pendingAnchor = null;
+        Scrollable.ensureVisible(target, alignment: .35);
+        _highlightSearchEntry(entry.id);
+        return;
+      }
+      if (attempt < 8) {
+        _searchRetryTimer?.cancel();
+        _searchRetryTimer = Timer(const Duration(milliseconds: 32), () {
+          if (!mounted || generation != _searchGeneration) return;
+          WidgetsBinding.instance.scheduleFrame();
+          _scheduleSearchReveal(entry, generation, attempt + 1);
+        });
+        WidgetsBinding.instance.scheduleFrame();
+        return;
+      }
+      _fallbackSearchEntry(entry, generation);
+    });
+  }
+
+  void _fallbackSearchEntry(SettingsSearchEntry entry, int generation) {
+    if (!mounted || generation != _searchGeneration) return;
+    _pendingAnchor = null;
+    final fallbackId = entry.fallbackId;
+    if (fallbackId != null) {
+      final fallback = settingsSearchEntryById(fallbackId);
+      final fallbackContext = _searchKeys[fallbackId]?.currentContext;
+      if (fallback != null &&
+          fallbackContext != null &&
+          WorkspaceActivity.isActive(fallbackContext)) {
+        Scrollable.ensureVisible(fallbackContext, alignment: .35);
+        _highlightSearchEntry(fallback.id);
+        showAppNotice(
+          context,
+          '「${entry.title}」当前条件下未显示，已定位到「${fallback.title}」',
+        );
+        return;
+      }
+    }
+    final topKey = _searchKeys.putIfAbsent(
+      'category.${entry.category.name}.top',
+      GlobalKey.new,
+    );
+    final topContext = topKey.currentContext;
+    if (topContext != null) {
+      Scrollable.ensureVisible(topContext, alignment: .0);
+    }
+    _highlightSearchEntry(null);
+    showAppNotice(
+      context,
+      '「${entry.title}」当前未显示，已定位到「${entry.category.label}」',
+    );
+  }
+  // 二改结束
 
   void _revealAfterLayout() {
     final key = _pendingAnchor;
@@ -128,6 +253,12 @@ final class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   void dispose() {
+    // 二改开始：释放设置页搜索资源
+    _highlightTimer?.cancel();
+    _searchRetryTimer?.cancel();
+    _searchController.dispose();
+    _searchFocus.dispose();
+    // 二改结束
     _progress.dispose();
     super.dispose();
   }
@@ -179,6 +310,89 @@ final class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       if (mounted) setState(() => _resetting = false);
     }
   }
+
+  // 二改开始：设置页搜索框与结果列表
+  Widget _searchField(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+      child: TextField(
+        key: const ValueKey('settings-search-field'),
+        controller: _searchController,
+        focusNode: _searchFocus,
+        onChanged: _onSearchChanged,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: '搜索设置项',
+          prefixIcon: const Icon(Icons.search, size: 20),
+          suffixIcon: _searchQuery.isEmpty
+              ? null
+              : IconButton(
+                  key: const ValueKey('settings-search-clear'),
+                  tooltip: '清除搜索',
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: _clearSearch,
+                ),
+          isDense: true,
+          filled: true,
+          fillColor: colors.surfaceContainerLow,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: theme.dividerColor),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: theme.dividerColor),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: colors.primary, width: 1.5),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _searchResults(
+    BuildContext context,
+    List<SettingsSearchEntry> results,
+  ) {
+    if (results.isEmpty) {
+      return Center(
+        key: const ValueKey('settings-search-empty'),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            '未找到相关设置',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      );
+    }
+    return ListView.builder(
+      key: const ValueKey('settings-search-results'),
+      padding: EdgeInsets.only(
+        top: 6,
+        bottom: 24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      itemCount: results.length,
+      itemBuilder: (context, index) {
+        final entry = results[index];
+        return ListTile(
+          key: ValueKey('settings-search-result-${entry.id}'),
+          title: Text(entry.title),
+          subtitle: Text('${entry.category.label} · ${entry.group}'),
+          trailing: const Icon(Icons.chevron_right, size: 18),
+          onTap: () => _selectSearchResult(entry),
+        );
+      },
+    );
+  }
+  // 二改结束
 
   Widget _toolbar({
     required bool loaded,
@@ -427,34 +641,63 @@ final class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         final index = !tv && !wide && _detail != true;
         final detail = !tv && !wide && !index;
         final back = detail ? _directory : widget.onExit;
-        return PageBackHandler(
-          enabled: back != null,
-          onBack: () {
-            back?.call();
-            return back != null;
-          },
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _toolbar(
-                loaded: loaded,
-                wide: wide,
-                compact: bounds.maxWidth < 600 * scale,
-                showSetupLabel: bounds.maxWidth >= 320 * scale,
-                detail: detail,
-                tv: tv,
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: tv
-                    ? _TelevisionCategories(
-                        category: _category,
-                        onSelected: _selectCategory,
-                        child: _content(),
-                      )
-                    : _standardLayout(wide: wide, index: index, active: active),
-              ),
-            ],
+        // 二改开始：仅 Android 非 TV 在宽屏或窄屏目录页显示设置搜索
+        final showSearch =
+            defaultTargetPlatform == TargetPlatform.android &&
+            !tv &&
+            (wide || index);
+        final searching = showSearch && _searchQuery.trim().isNotEmpty;
+        final searchResults = searching
+            ? searchSettings(_searchQuery)
+            : const <SettingsSearchEntry>[];
+        // 二改结束
+        return SettingsSearchScope(
+          keys: _searchKeys,
+          highlightedId: _highlightedSearchId,
+          child: PageBackHandler(
+            enabled: searching || back != null,
+            onBack: () {
+              // 二改开始：搜索中返回先收起搜索
+              if (searching) {
+                _clearSearch();
+                return true;
+              }
+              // 二改结束
+              back?.call();
+              return back != null;
+            },
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _toolbar(
+                  loaded: loaded,
+                  wide: wide,
+                  compact: bounds.maxWidth < 600 * scale,
+                  showSetupLabel: bounds.maxWidth >= 320 * scale,
+                  detail: detail,
+                  tv: tv,
+                ),
+                // 二改开始：顶部标题栏下方的设置搜索框
+                if (showSearch) _searchField(context),
+                // 二改结束
+                const Divider(height: 1),
+                Expanded(
+                  child: searching
+                      ? _searchResults(context, searchResults)
+                      : tv
+                      ? _TelevisionCategories(
+                          category: _category,
+                          onSelected: _selectCategory,
+                          child: _content(),
+                        )
+                      : _standardLayout(
+                          wide: wide,
+                          index: index,
+                          active: active,
+                        ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -681,6 +924,10 @@ final class _SettingsCategoryPageState
     divisions: divisions,
     save: (v) => _save(() => save(v)),
   );
+  // 二改开始：设置项搜索锚点包装
+  Widget _a(String id, Widget child) =>
+      SettingsSearchAnchor(id: id, child: child);
+  // 二改结束
   @override
   Widget build(BuildContext context) {
     final controller = ref.read(settingsControllerProvider.notifier);
@@ -703,31 +950,37 @@ final class _SettingsCategoryPageState
                 message: '设置加载失败',
                 onAction: () => ref.invalidate(settingsControllerProvider),
               ),
-              data: (s) => Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: switch (widget.category) {
-                  SettingsCategory.appearance => _appearance(s, controller),
-                  SettingsCategory.layout => _layout(s, controller),
-                  SettingsCategory.recommendation => _recommendation(
-                    s,
-                    controller,
-                  ),
-                  SettingsCategory.playback => _playback(s, controller),
-                  SettingsCategory.quality => _quality(s, controller),
-                  SettingsCategory.controls => _controls(s, controller),
-                  SettingsCategory.danmaku => _danmaku(s, controller),
-                  SettingsCategory.subtitles => _subtitles(s, controller),
-                  SettingsCategory.sponsorBlock => _sponsor(s, controller),
-                  SettingsCategory.shortcuts => _shortcuts(s, controller),
-                  SettingsCategory.cache => _cache(s, controller),
-                  SettingsCategory.about => _about(s, controller),
-                },
+              // 二改开始：分类顶部锚点用于搜索兜底定位
+              data: (s) => SettingsSearchAnchor(
+                id: 'category.${widget.category.name}.top',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: switch (widget.category) {
+                    SettingsCategory.appearance => _appearance(s, controller),
+                    SettingsCategory.layout => _layout(s, controller),
+                    SettingsCategory.recommendation => _recommendation(
+                      s,
+                      controller,
+                    ),
+                    SettingsCategory.playback => _playback(s, controller),
+                    SettingsCategory.quality => _quality(s, controller),
+                    SettingsCategory.controls => _controls(s, controller),
+                    SettingsCategory.danmaku => _danmaku(s, controller),
+                    SettingsCategory.subtitles => _subtitles(s, controller),
+                    SettingsCategory.sponsorBlock => _sponsor(s, controller),
+                    SettingsCategory.shortcuts => _shortcuts(s, controller),
+                    SettingsCategory.cache => _cache(s, controller),
+                    SettingsCategory.about => _about(s, controller),
+                  },
+                ),
               ),
+              // 二改结束
             ),
       ],
     );
   }
 
+  // 二改开始：为设置项添加搜索锚点
   List<Widget> _shortcuts(AppSettings s, SettingsController controller) => [
     ShortcutSettingsSection(
       grouped: true,
@@ -736,41 +989,53 @@ final class _SettingsCategoryPageState
     ),
 
     SettingsGroup('鼠标滚轮', [
-      _choices('滚动动画', s.wheelScrollAnimation, const {
-        WheelScrollAnimation.spring: '原有弹簧',
-        WheelScrollAnimation.chromium: 'Chromium 平滑',
-        WheelScrollAnimation.multiplatform: '多平台平滑',
-      }, controller.setWheelScrollAnimation),
+      _a(
+        'shortcuts.wheelScrollAnimation',
+        _choices('滚动动画', s.wheelScrollAnimation, const {
+          WheelScrollAnimation.spring: '原有弹簧',
+          WheelScrollAnimation.chromium: 'Chromium 平滑',
+          WheelScrollAnimation.multiplatform: '多平台平滑',
+        }, controller.setWheelScrollAnimation),
+      ),
       const Text('用于桌面鼠标滚轮，切换时保留当前滚动位置。', style: TextStyle(fontSize: 12)),
       if (s.wheelScrollAnimation == WheelScrollAnimation.chromium)
-        _choices('Chromium 动画类型', s.chromiumScrollCurve, const {
-          ChromiumScrollCurve.easeInOut: 'EaseInOut',
-          ChromiumScrollCurve.impulse: 'Impulse',
-        }, controller.setChromiumScrollCurve),
+        _a(
+          'shortcuts.chromiumCurve',
+          _choices('Chromium 动画类型', s.chromiumScrollCurve, const {
+            ChromiumScrollCurve.easeInOut: 'EaseInOut',
+            ChromiumScrollCurve.impulse: 'Impulse',
+          }, controller.setChromiumScrollCurve),
+        ),
       if (s.wheelScrollAnimation == WheelScrollAnimation.multiplatform)
         const Text(
           'smooth_scroll_multiplatform：基础时长 380 毫秒、距离 2 倍；下方倍率在此基础上调整。',
           style: TextStyle(fontSize: 12),
         ),
-      _slider(
-        '滚动距离倍率',
-        s.wheelScrollDistanceMultiplier,
-        .25,
-        4,
-        controller.setWheelScrollDistanceMultiplier,
-        '×',
-        false,
-        true,
-        75,
+      _a(
+        'shortcuts.wheelDistance',
+        _slider(
+          '滚动距离倍率',
+          s.wheelScrollDistanceMultiplier,
+          .25,
+          4,
+          controller.setWheelScrollDistanceMultiplier,
+          '×',
+          false,
+          true,
+          75,
+        ),
       ),
       if (s.wheelScrollAnimation != WheelScrollAnimation.spring) ...[
-        _slider(
-          '动画时长倍率',
-          s.wheelScrollDurationMultiplier,
-          .25,
-          3,
-          controller.setWheelScrollDurationMultiplier,
-          '×',
+        _a(
+          'shortcuts.wheelDuration',
+          _slider(
+            '动画时长倍率',
+            s.wheelScrollDurationMultiplier,
+            .25,
+            3,
+            controller.setWheelScrollDurationMultiplier,
+            '×',
+          ),
         ),
         const Text(
           '默认倍率 1.30；1.00 为原始动画时长。数值越大，过渡越舒缓。只影响鼠标滚轮。',
@@ -789,12 +1054,15 @@ final class _SettingsCategoryPageState
         child: const Text('恢复默认滚动参数'),
       ),
       if (s.wheelScrollAnimation == WheelScrollAnimation.spring) ...[
-        _slider(
-          '滚轮阻尼比',
-          s.wheelDampingRatio,
-          .5,
-          2,
-          controller.setWheelDampingRatio,
+        _a(
+          'shortcuts.wheelDamping',
+          _slider(
+            '滚轮阻尼比',
+            s.wheelDampingRatio,
+            .5,
+            2,
+            controller.setWheelDampingRatio,
+          ),
         ),
         const Text(
           '用于原有弹簧动画，释放滑块后生效，默认 1.30。小于 1 更有弹性，大于 1 收尾更缓和。',
@@ -813,45 +1081,60 @@ final class _SettingsCategoryPageState
 
   List<Widget> _subtitles(AppSettings s, SettingsController controller) => [
     SettingsGroup('字幕显示', [
-      _toggle(
-        '默认显示字幕',
-        s.subtitlesEnabled,
-        controller.setSubtitlesEnabled,
-        '存在可用字幕时自动选择',
+      _a(
+        'subtitles.enabled',
+        _toggle(
+          '默认显示字幕',
+          s.subtitlesEnabled,
+          controller.setSubtitlesEnabled,
+          '存在可用字幕时自动选择',
+        ),
       ),
-      _slider(
-        '字幕字号',
-        s.subtitleFontScale,
-        .5,
-        2,
-        controller.setSubtitleFontScale,
-        '×',
+      _a(
+        'subtitles.fontScale',
+        _slider(
+          '字幕字号',
+          s.subtitleFontScale,
+          .5,
+          2,
+          controller.setSubtitleFontScale,
+          '×',
+        ),
       ),
-      _slider(
-        '字幕背景不透明度',
-        s.subtitleBackgroundOpacity,
-        0,
-        1,
-        controller.setSubtitleBackgroundOpacity,
+      _a(
+        'subtitles.backgroundOpacity',
+        _slider(
+          '字幕背景不透明度',
+          s.subtitleBackgroundOpacity,
+          0,
+          1,
+          controller.setSubtitleBackgroundOpacity,
+        ),
       ),
-      _slider(
-        '字幕底部距离',
-        s.subtitleBottomPadding,
-        0,
-        240,
-        controller.setSubtitleBottomPadding,
-        ' px',
+      _a(
+        'subtitles.bottomPadding',
+        _slider(
+          '字幕底部距离',
+          s.subtitleBottomPadding,
+          0,
+          240,
+          controller.setSubtitleBottomPadding,
+          ' px',
+        ),
       ),
     ]),
   ];
 
   List<Widget> _about(AppSettings s, SettingsController controller) => [
     SettingsGroup('版本与更新', [
-      _toggle(
-        '检查预发布更新',
-        s.checkPrereleaseUpdates,
-        controller.setCheckPrereleaseUpdates,
-        '开启后，手动和自动检查更新都会包含预发布版本（pre-release）。',
+      _a(
+        'about.prerelease',
+        _toggle(
+          '检查预发布更新',
+          s.checkPrereleaseUpdates,
+          controller.setCheckPrereleaseUpdates,
+          '开启后，手动和自动检查更新都会包含预发布版本（pre-release）。',
+        ),
       ),
       const _AboutSettingsContent(),
     ]),
@@ -872,6 +1155,7 @@ final class _SettingsCategoryPageState
     ),
     SettingsGroup('评论与动态过滤', [
       KeywordFilterTile(
+        searchAnchorId: 'recommendation.commentKeywords',
         label: '评论关键词',
         words: s.commentFilter.keywords,
         emptyText: '未设置。匹配评论正文和楼中楼回复。',
@@ -883,17 +1167,21 @@ final class _SettingsCategoryPageState
           ),
         ),
       ),
-      _toggle(
-        '屏蔽带货评论',
-        s.commentFilter.blockGoods,
-        (value) => controller.update(
-          (current) => current.copyWith(
-            commentFilter: current.commentFilter.copyWith(blockGoods: value),
+      _a(
+        'recommendation.blockShoppingComments',
+        _toggle(
+          '屏蔽带货评论',
+          s.commentFilter.blockGoods,
+          (value) => controller.update(
+            (current) => current.copyWith(
+              commentFilter: current.commentFilter.copyWith(blockGoods: value),
+            ),
           ),
+          '隐藏带有商品链接的评论和回复。',
         ),
-        '隐藏带有商品链接的评论和回复。',
       ),
       KeywordFilterTile(
+        searchAnchorId: 'recommendation.dynamicKeywords',
         label: '动态关键词',
         words: s.dynamicFilter.keywords,
         emptyText: '未设置。匹配动态正文、标题和转发的原动态。',
@@ -905,15 +1193,18 @@ final class _SettingsCategoryPageState
           ),
         ),
       ),
-      _toggle(
-        '屏蔽带货动态',
-        s.dynamicFilter.blockGoods,
-        (value) => controller.update(
-          (current) => current.copyWith(
-            dynamicFilter: current.dynamicFilter.copyWith(blockGoods: value),
+      _a(
+        'recommendation.blockShoppingDynamics',
+        _toggle(
+          '屏蔽带货动态',
+          s.dynamicFilter.blockGoods,
+          (value) => controller.update(
+            (current) => current.copyWith(
+              dynamicFilter: current.dynamicFilter.copyWith(blockGoods: value),
+            ),
           ),
+          '隐藏含商品卡片或商品链接的动态，包括转发。',
         ),
-        '隐藏含商品卡片或商品链接的动态，包括转发。',
       ),
       const Text(
         '关键词按普通文本匹配，忽略大小写。保存后立即筛选已加载的内容。',
@@ -945,11 +1236,14 @@ final class _SettingsCategoryPageState
       },
     ),
     SettingsGroup('直播间', [
-      _toggle(
-        '长期保留 SC（醒目留言）',
-        s.keepLiveSuperChats,
-        controller.setKeepLiveSuperChats,
-        '本次观看期间，SC 到期后从聊天顶部消失，仍可在 SC 页查看最近 100 条。已撤回的留言会移除。',
+      _a(
+        'danmaku.keepLiveSuperChats',
+        _toggle(
+          '长期保留 SC（醒目留言）',
+          s.keepLiveSuperChats,
+          controller.setKeepLiveSuperChats,
+          '本次观看期间，SC 到期后从聊天顶部消失，仍可在 SC 页查看最近 100 条。已撤回的留言会移除。',
+        ),
       ),
     ]),
   ];
@@ -959,34 +1253,43 @@ final class _SettingsCategoryPageState
     final device = TelevisionScope.maybeOf(context);
     final television = SettingsGroup('电视与设备', [
       if (device case final scope?) ...[
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('界面模式'),
-          subtitle: Text(switch (s.androidInterfaceMode) {
-            AndroidInterfaceMode.automatic =>
-              scope.enabled ? '自动识别 · 电视模式' : '自动识别 · 普通模式',
-            AndroidInterfaceMode.standard => '普通模式',
-            AndroidInterfaceMode.television => '电视模式',
-          }),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: scope.chooseMode,
+        _a(
+          'appearance.interfaceMode',
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('界面模式'),
+            subtitle: Text(switch (s.androidInterfaceMode) {
+              AndroidInterfaceMode.automatic =>
+                scope.enabled ? '自动识别 · 电视模式' : '自动识别 · 普通模式',
+              AndroidInterfaceMode.standard => '普通模式',
+              AndroidInterfaceMode.television => '电视模式',
+            }),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: scope.chooseMode,
+          ),
         ),
-        _slider(
-          '电视安全区',
-          s.tvSafeInsetPercent.toDouble(),
-          0,
-          10,
-          (v) => controller.setTvSafeInsetPercent(v.round()),
-          '%',
-          false,
-          true,
-          10,
+        _a(
+          'appearance.tvSafeInset',
+          _slider(
+            '电视安全区',
+            s.tvSafeInsetPercent.toDouble(),
+            0,
+            10,
+            (v) => controller.setTvSafeInsetPercent(v.round()),
+            '%',
+            false,
+            true,
+            10,
+          ),
         ),
-        _choices('电视资源模式', s.tvResourceMode, const {
-          TvResourceMode.automatic: '自动',
-          TvResourceMode.standard: '标准',
-          TvResourceMode.economy: '节省',
-        }, controller.setTvResourceMode),
+        _a(
+          'appearance.tvResourceMode',
+          _choices('电视资源模式', s.tvResourceMode, const {
+            TvResourceMode.automatic: '自动',
+            TvResourceMode.standard: '标准',
+            TvResourceMode.economy: '节省',
+          }, controller.setTvResourceMode),
+        ),
         Text(
           scope.enabled
               ? '当前生效：${scope.economy ? '节省' : '标准'}。自动模式根据设备低内存标记和运行时内存压力选择。'
@@ -1002,44 +1305,56 @@ final class _SettingsCategoryPageState
       if (tv) television,
       SettingsGroup('应用主题', [
         if (tv)
-          _choices(
-            '应用主题',
-            s.theme,
-            SettingsThemePicker.labels,
-            controller.setTheme,
+          _a(
+            'appearance.theme',
+            _choices(
+              '应用主题',
+              s.theme,
+              SettingsThemePicker.labels,
+              controller.setTheme,
+            ),
           ),
 
         if (!tv)
-          SettingsThemePicker(
-            value: s.theme,
-            onChanged: (v) => _save(() => controller.setTheme(v)),
+          _a(
+            'appearance.theme',
+            SettingsThemePicker(
+              value: s.theme,
+              onChanged: (v) => _save(() => controller.setTheme(v)),
+            ),
           ),
         if (ref.watch(appIconServiceProvider).surface !=
             AppIconSurface.unsupported)
-          AppIconSettings(value: s.appIcon),
+          _a('appearance.appIcon', AppIconSettings(value: s.appIcon)),
       ]),
       SettingsGroup('字体与缩放', [
-        _choices(
-          '界面字体',
-          s.font,
-          {
-            AppFontPreference.douyinSans: '抖音美好体',
-            AppFontPreference.harmonyOsSans: 'HarmonyOS Sans',
-            AppFontPreference.system: '系统默认',
-            if (s.font == AppFontPreference.installed)
-              AppFontPreference.installed: s.systemFontFamily,
-          },
-          controller.setFont,
-          menu: true,
+        _a(
+          'appearance.font',
+          _choices(
+            '界面字体',
+            s.font,
+            {
+              AppFontPreference.douyinSans: '抖音美好体',
+              AppFontPreference.harmonyOsSans: 'HarmonyOS Sans',
+              AppFontPreference.system: '系统默认',
+              if (s.font == AppFontPreference.installed)
+                AppFontPreference.installed: s.systemFontFamily,
+            },
+            controller.setFont,
+            menu: true,
+          ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: SystemFontPicker(
-            family: s.font == AppFontPreference.installed
-                ? s.systemFontFamily
-                : null,
-            onSelected: (family) =>
-                _save(() => controller.setSystemFont(family)),
+        _a(
+          'appearance.systemFont',
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: SystemFontPicker(
+              family: s.font == AppFontPreference.installed
+                  ? s.systemFontFamily
+                  : null,
+              onSelected: (family) =>
+                  _save(() => controller.setSystemFont(family)),
+            ),
           ),
         ),
         Padding(
@@ -1056,49 +1371,64 @@ final class _SettingsCategoryPageState
             ),
           ),
         ),
-        _choices(
-          '界面缩放',
-          s.interfaceScale,
-          {
-            for (final scale in InterfaceScalePreference.values)
-              scale: scale.percent == null ? '自动' : '${scale.percent}%',
-          },
-          controller.setInterfaceScale,
-          menu: true,
+        _a(
+          'appearance.scale',
+          _choices(
+            '界面缩放',
+            s.interfaceScale,
+            {
+              for (final scale in InterfaceScalePreference.values)
+                scale: scale.percent == null ? '自动' : '${scale.percent}%',
+            },
+            controller.setInterfaceScale,
+            menu: true,
+          ),
         ),
         const Text(
           '自动跟随桌面或系统缩放。手动倍率基于平台原有的界面大小。',
           style: TextStyle(fontSize: 12),
         ),
-        _toggle(
-          '全局过渡动画',
-          s.transitionAnimations,
-          controller.setTransitionAnimations,
-          '为页头、标签、筛选、评论、私信、信息面板和操作提示等添加过渡。关闭后保留原有翻页、滚动和播放控件动效。',
+        _a(
+          'appearance.transitions',
+          _toggle(
+            '全局过渡动画',
+            s.transitionAnimations,
+            controller.setTransitionAnimations,
+            '为页头、标签、筛选、评论、私信、信息面板和操作提示等添加过渡。关闭后保留原有翻页、滚动和播放控件动效。',
+          ),
         ),
-        _toggle(
-          '显示全文提示',
-          s.fullTextTooltips,
-          controller.setFullTextTooltips,
-          '悬停或长按视频标题、搜索词等文字时，显示完整内容。',
+        _a(
+          'appearance.fullTextTooltips',
+          _toggle(
+            '显示全文提示',
+            s.fullTextTooltips,
+            controller.setFullTextTooltips,
+            '悬停或长按视频标题、搜索词等文字时，显示完整内容。',
+          ),
         ),
       ]),
       // 二改开始：搜索页热搜增强
       SettingsGroup('搜索页', [
-        _toggle(
-          '搜索页热搜置顶',
-          s.searchTrendingFirst,
-          controller.setSearchTrendingFirst,
-          '开启后，搜索页将「热搜」显示在「搜索历史」上方；关闭后保持搜索历史在上方。',
+        _a(
+          'appearance.searchTrendingFirst',
+          _toggle(
+            '搜索页热搜置顶',
+            s.searchTrendingFirst,
+            controller.setSearchTrendingFirst,
+            '开启后，搜索页将「热搜」显示在「搜索历史」上方；关闭后保持搜索历史在上方。',
+          ),
         ),
       ]),
       // 二改结束
       SettingsGroup('屏幕与方向', [
-        _choices('应用方向', s.orientation, const {
-          AppOrientationPreference.automatic: '自动',
-          AppOrientationPreference.portrait: '竖屏',
-          AppOrientationPreference.landscape: '横屏',
-        }, controller.setOrientation),
+        _a(
+          'appearance.orientation',
+          _choices('应用方向', s.orientation, const {
+            AppOrientationPreference.automatic: '自动',
+            AppOrientationPreference.portrait: '竖屏',
+            AppOrientationPreference.landscape: '横屏',
+          }, controller.setOrientation),
+        ),
         const Text(
           '建议大多数设备保持「自动」，仅部分特殊设备需要固定为横屏或竖屏布局。',
           style: TextStyle(fontSize: 12),
@@ -1129,136 +1459,172 @@ final class _SettingsCategoryPageState
 
   List<Widget> _layout(AppSettings s, SettingsController controller) => [
     SettingsGroup('工作区', [
-      _choices('页面导航模式', s.navigationMode, const {
-        WorkspaceNavigationMode.singlePage: '单标签页',
-        WorkspaceNavigationMode.dualTabs: '双标签页',
-        WorkspaceNavigationMode.multipleTabs: '多标签页',
-      }, controller.setNavigationMode),
+      _a(
+        'layout.navigationMode',
+        _choices('页面导航模式', s.navigationMode, const {
+          WorkspaceNavigationMode.singlePage: '单标签页',
+          WorkspaceNavigationMode.dualTabs: '双标签页',
+          WorkspaceNavigationMode.multipleTabs: '多标签页',
+        }, controller.setNavigationMode),
+      ),
       const Text(
         '各平台默认使用单标签页。单标签页按访问顺序返回，回到播放页时保留状态。双标签页在 Windows 和 macOS 使用独立播放窗口，在 Android 和 iOS 应用内切换浏览与播放。多标签页可保留多个页面。切换模式保留未关闭页面。macOS 切换到双标签页后需重启应用。',
         style: TextStyle(fontSize: 12),
       ),
       if (s.navigationMode == WorkspaceNavigationMode.multipleTabs)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('关闭标签页（可多选）'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (label, selected, save) in [
-                    (
-                      '鼠标中键',
-                      s.closeTabOnMiddleClick,
-                      controller.setCloseTabOnMiddleClick,
-                    ),
-                    (
-                      '鼠标右键',
-                      s.closeTabOnRightClick,
-                      controller.setCloseTabOnRightClick,
-                    ),
-                    (
-                      '鼠标双击',
-                      s.closeTabOnDoubleClick,
-                      controller.setCloseTabOnDoubleClick,
-                    ),
-                  ])
-                    FilterChip(
-                      label: Text(label),
-                      selected: selected,
-                      onSelected: (value) => _save(() => save(value)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                '使用所选方式点击顶部标签页即可关闭该页；固定标签页无法关闭。',
-                style: TextStyle(fontSize: 12),
-              ),
-            ],
+        _a(
+          'layout.tabClose',
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('关闭标签页（可多选）'),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (label, selected, save) in [
+                      (
+                        '鼠标中键',
+                        s.closeTabOnMiddleClick,
+                        controller.setCloseTabOnMiddleClick,
+                      ),
+                      (
+                        '鼠标右键',
+                        s.closeTabOnRightClick,
+                        controller.setCloseTabOnRightClick,
+                      ),
+                      (
+                        '鼠标双击',
+                        s.closeTabOnDoubleClick,
+                        controller.setCloseTabOnDoubleClick,
+                      ),
+                    ])
+                      FilterChip(
+                        label: Text(label),
+                        selected: selected,
+                        onSelected: (value) => _save(() => save(value)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  '使用所选方式点击顶部标签页即可关闭该页；固定标签页无法关闭。',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
           ),
         ),
-      _toggle(
-        '允许多个标签页同时播放',
-        s.allowConcurrentPlayback,
-        s.navigationMode == WorkspaceNavigationMode.multipleTabs
-            ? controller.setAllowConcurrentPlayback
-            : null,
-        '仅在多标签页模式下生效；关闭后切换播放标签会暂停其他标签',
+      _a(
+        'layout.allowConcurrentPlayback',
+        _toggle(
+          '允许多个标签页同时播放',
+          s.allowConcurrentPlayback,
+          s.navigationMode == WorkspaceNavigationMode.multipleTabs
+              ? controller.setAllowConcurrentPlayback
+              : null,
+          '仅在多标签页模式下生效；关闭后切换播放标签会暂停其他标签',
+        ),
       ),
-      _SettingSlider(
-        title: '多标签页播放容量',
-        value: s.playbackTabLimit.toDouble(),
-        min: 0,
-        max: AppSettings.maxPlaybackTabLimit.toDouble(),
-        suffix: ' 个',
-        zeroLabel: '无限制',
-        fractionDigits: 0,
-        enabled: s.navigationMode == WorkspaceNavigationMode.multipleTabs,
-        save: (value) =>
-            _save(() => controller.setPlaybackTabLimit(value.round())),
+      _a(
+        'layout.playbackTabLimit',
+        _SettingSlider(
+          title: '多标签页播放容量',
+          value: s.playbackTabLimit.toDouble(),
+          min: 0,
+          max: AppSettings.maxPlaybackTabLimit.toDouble(),
+          suffix: ' 个',
+          zeroLabel: '无限制',
+          fractionDigits: 0,
+          enabled: s.navigationMode == WorkspaceNavigationMode.multipleTabs,
+          save: (value) =>
+              _save(() => controller.setPlaybackTabLimit(value.round())),
+        ),
       ),
       const Text(
         '设为 0 时不限制播放标签页数量。后台打开的播放标签也计入容量，调低上限不会关闭已有标签。',
         style: TextStyle(fontSize: 12),
       ),
-      _toggle(
-        '在播放标签页显示侧边栏',
-        s.showSidebarInPlaybackTabs,
-        s.navigationMode == WorkspaceNavigationMode.multipleTabs
-            ? controller.setShowSidebarInPlaybackTabs
-            : null,
-        '仅在多标签页模式的侧边栏布局下生效，沿用浏览页的侧栏样式和收起状态。',
+      _a(
+        'layout.showSidebarInPlaybackTabs',
+        _toggle(
+          '在播放标签页显示侧边栏',
+          s.showSidebarInPlaybackTabs,
+          s.navigationMode == WorkspaceNavigationMode.multipleTabs
+              ? controller.setShowSidebarInPlaybackTabs
+              : null,
+          '仅在多标签页模式的侧边栏布局下生效，沿用浏览页的侧栏样式和收起状态。',
+        ),
       ),
       if (defaultTargetPlatform == TargetPlatform.android)
-        _toggle(
-          '预测式返回动画',
-          s.predictiveBackEnabled,
-          controller.setPredictiveBackEnabled,
-          '返回手势时预览上一页，仅底栏布局生效；关闭后仍可正常返回。',
+        _a(
+          'layout.predictiveBack',
+          _toggle(
+            '预测式返回动画',
+            s.predictiveBackEnabled,
+            controller.setPredictiveBackEnabled,
+            '返回手势时预览上一页，仅底栏布局生效；关闭后仍可正常返回。',
+          ),
         ),
     ]),
     SettingsGroup('导航栏', [
-      _choices('导航栏模式', s.navigationBarMode, const {
-        NavigationBarMode.automatic: '自动',
-        NavigationBarMode.bottom: '底栏',
-        NavigationBarMode.sidebar: '侧边栏',
-      }, controller.setNavigationBarMode),
+      _a(
+        'layout.navigationBarMode',
+        _choices('导航栏模式', s.navigationBarMode, const {
+          NavigationBarMode.automatic: '自动',
+          NavigationBarMode.bottom: '底栏',
+          NavigationBarMode.sidebar: '侧边栏',
+        }, controller.setNavigationBarMode),
+      ),
       const Text(
         '自动模式根据窗口宽度切换底栏和侧边栏；也可固定使用底栏或侧边栏。',
         style: TextStyle(fontSize: 12),
       ),
-      _choices('侧栏样式', s.sidebarStyle, const {
-        SidebarStyle.automatic: '随窗口宽度',
-        SidebarStyle.expanded: '完整侧栏',
-        SidebarStyle.compact: '图标文字上下',
-      }, controller.setSidebarStyle),
+      _a(
+        'layout.sidebarStyle',
+        _choices('侧栏样式', s.sidebarStyle, const {
+          SidebarStyle.automatic: '随窗口宽度',
+          SidebarStyle.expanded: '完整侧栏',
+          SidebarStyle.compact: '图标文字上下',
+        }, controller.setSidebarStyle),
+      ),
       const Text(
         '随窗口宽度模式按下方阈值展开。左上角可收放侧栏，移动端横屏时仅在侧栏已收起时显示展开按钮。',
         style: TextStyle(fontSize: 12),
       ),
-      _choices('宽屏顶部标签栏布局', s.wideTabAlignment, const {
-        WideTabAlignment.left: '靠左',
-        WideTabAlignment.center: '居中',
-      }, controller.setWideTabAlignment),
+      _a(
+        'layout.wideTabAlignment',
+        _choices('宽屏顶部标签栏布局', s.wideTabAlignment, const {
+          WideTabAlignment.left: '靠左',
+          WideTabAlignment.center: '居中',
+        }, controller.setWideTabAlignment),
+      ),
 
-      _breakpoint(s, controller, LayoutBreakpoint.navigation),
+      _a(
+        'layout.navigationBreakpoint',
+        _breakpoint(s, controller, LayoutBreakpoint.navigation),
+      ),
     ]),
     SettingsGroup('首页标签管理', [
-      HomeTabSettings(
-        hidden: s.hiddenHomeTabs,
-        order: s.homeTabOrder,
-        onChanged: (changes) => _save(() => controller.setHomeTabs(changes)),
+      _a(
+        'layout.homeTabs',
+        HomeTabSettings(
+          hidden: s.hiddenHomeTabs,
+          order: s.homeTabOrder,
+          onChanged: (changes) => _save(() => controller.setHomeTabs(changes)),
+        ),
       ),
       if (!s.hiddenHomeTabs.contains(HomeTab.videoDynamic)) ...[
-        _choices('动态页默认标签', s.defaultDynamicTab, const {
-          DynamicPageTab.dynamic: '动态',
-          DynamicPageTab.videoDynamic: '视频动态',
-        }, controller.setDefaultDynamicTab),
+        _a(
+          'layout.defaultDynamicTab',
+          _choices('动态页默认标签', s.defaultDynamicTab, const {
+            DynamicPageTab.dynamic: '动态',
+            DynamicPageTab.videoDynamic: '视频动态',
+          }, controller.setDefaultDynamicTab),
+        ),
         const Text(
           '首次进入动态页时打开所选标签，本次运行内保留手动切换。修改此设置后，下次进入动态页生效。',
           style: TextStyle(fontSize: 12),
@@ -1275,14 +1641,24 @@ final class _SettingsCategoryPageState
           '用于稍后再看、我的收藏、历史记录，以及个人空间和 UP 主空间收藏夹里的视频。',
         ),
       ]) ...[
-        _choices(label, s.responsiveLayout.cardCoverRatioFor(group), const {
-          CardCoverRatio.widescreen: '16:9',
-          CardCoverRatio.standard: '4:3',
-        }, (ratio) => controller.setCardCoverRatio(group, ratio)),
+        _a(
+          switch (group) {
+            CardCoverGroup.home => 'layout.homeCardCover',
+            CardCoverGroup.videoDynamic => 'layout.dynamicCardCover',
+            CardCoverGroup.mine => 'layout.mineCardCover',
+          },
+          _choices(label, s.responsiveLayout.cardCoverRatioFor(group), const {
+            CardCoverRatio.widescreen: '16:9',
+            CardCoverRatio.standard: '4:3',
+          }, (ratio) => controller.setCardCoverRatio(group, ratio)),
+        ),
         Text(description, style: const TextStyle(fontSize: 12)),
       ],
 
-      _breakpoint(s, controller, LayoutBreakpoint.grid),
+      _a(
+        'layout.videoGridBreakpoint',
+        _breakpoint(s, controller, LayoutBreakpoint.grid),
+      ),
     ]),
   ];
 
@@ -1291,35 +1667,50 @@ final class _SettingsCategoryPageState
       if (WindowSizePolicy.isMobile(defaultTargetPlatform) &&
           !TelevisionScope.active(context) &&
           TelevisionScope.maybeOf(context)?.televisionDisplay != true)
-        FullScreenDirectionSetting(
-          value: s.fullScreenDirection,
-          onChanged: (value) =>
-              _save(() => controller.setFullScreenDirection(value)),
+        _a(
+          'playback.fullScreenDirection',
+          FullScreenDirectionSetting(
+            value: s.fullScreenDirection,
+            onChanged: (value) =>
+                _save(() => controller.setFullScreenDirection(value)),
+          ),
         ),
-      _toggle(
-        '自动播放',
-        s.autoPlay,
-        controller.setAutoPlay,
-        '打开普通点播内容后开始播放。进入新直播间时会自动起播',
+      _a(
+        'playback.autoPlay',
+        _toggle(
+          '自动播放',
+          s.autoPlay,
+          controller.setAutoPlay,
+          '打开普通点播内容后开始播放。进入新直播间时会自动起播',
+        ),
       ),
-      _toggle(
-        '精选／上下滑自动播放',
-        s.featuredAutoPlay,
-        controller.setFeaturedAutoPlay,
-        '在精选和上下滑观看中，打开或切换到新视频时自动播放',
+      _a(
+        'playback.featuredAutoPlay',
+        _toggle(
+          '精选／上下滑自动播放',
+          s.featuredAutoPlay,
+          controller.setFeaturedAutoPlay,
+          '在精选和上下滑观看中，打开或切换到新视频时自动播放',
+        ),
       ),
-      _toggle(
-        '后台播放',
-        s.backgroundPlayback,
-        controller.setBackgroundPlayback,
-        '允许移动端在后台继续播放；关闭后切到后台自动暂停，回到前台后需手动继续',
+      _a(
+        'playback.backgroundPlayback',
+        _toggle(
+          '后台播放',
+          s.backgroundPlayback,
+          controller.setBackgroundPlayback,
+          '允许移动端在后台继续播放；关闭后切到后台自动暂停，回到前台后需手动继续',
+        ),
       ),
       if (WindowsMediaControls.isSupported)
-        _toggle(
-          '系统媒体控制（SMTC）',
-          s.windowsMediaControls,
-          controller.setWindowsMediaControls,
-          '在 Windows 系统媒体面板显示播放信息，允许使用键盘和耳机的媒体键控制播放',
+        _a(
+          'playback.windowsMediaControls',
+          _toggle(
+            '系统媒体控制（SMTC）',
+            s.windowsMediaControls,
+            controller.setWindowsMediaControls,
+            '在 Windows 系统媒体面板显示播放信息，允许使用键盘和耳机的媒体键控制播放',
+          ),
         ),
       MobileMiniPlayerSettings(
         settings: s,
@@ -1327,61 +1718,85 @@ final class _SettingsCategoryPageState
       ),
       if (defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS)
-        _toggle(
-          '允许与其他应用同时播放',
-          s.allowAudioMixing,
-          controller.setAllowAudioMixing,
-          '视频和直播可与其他应用一起播放，通话仍会暂停。能否同时出声取决于系统和其他应用',
+        _a(
+          'playback.allowAudioMixing',
+          _toggle(
+            '允许与其他应用同时播放',
+            s.allowAudioMixing,
+            controller.setAllowAudioMixing,
+            '视频和直播可与其他应用一起播放，通话仍会暂停。能否同时出声取决于系统和其他应用',
+          ),
         ),
-      _toggle(
-        '卡片悬停播放',
-        s.videoCardHoverPlayback,
-        controller.setVideoCardHoverPlayback,
-        '鼠标停留在视频卡或直播卡上时静音播放预览，关闭可减少资源和流量占用',
+      _a(
+        'playback.videoCardHoverPlayback',
+        _toggle(
+          '卡片悬停播放',
+          s.videoCardHoverPlayback,
+          controller.setVideoCardHoverPlayback,
+          '鼠标停留在视频卡或直播卡上时静音播放预览，关闭可减少资源和流量占用',
+        ),
       ),
     ]),
     SettingsGroup('连播与跳过', [
-      SettingChoice<PlaybackMode>(
-        title: '播放模式',
-        value: s.playbackMode,
-        choices: {for (final mode in PlaybackMode.values) mode: mode.label},
-        menu: true,
-        subtitle: '列表循环遵循当前播放顺序，随机播放时每轮重新打乱视频，分 P 顺序不变。精选和上下滑单独设置。',
-        onChanged: (mode) => _save(() => controller.setPlaybackMode(mode)),
+      _a(
+        'playback.mode',
+        SettingChoice<PlaybackMode>(
+          title: '播放模式',
+          value: s.playbackMode,
+          choices: {for (final mode in PlaybackMode.values) mode: mode.label},
+          menu: true,
+          subtitle: '列表循环遵循当前播放顺序，随机播放时每轮重新打乱视频，分 P 顺序不变。精选和上下滑单独设置。',
+          onChanged: (mode) => _save(() => controller.setPlaybackMode(mode)),
+        ),
       ),
-      VideoContinuationSetting(
-        value: s.videoContinuation,
-        onChanged: (v) => _save(() => controller.setVideoContinuation(v)),
+      _a(
+        'playback.videoContinuation',
+        VideoContinuationSetting(
+          value: s.videoContinuation,
+          onChanged: (v) => _save(() => controller.setVideoContinuation(v)),
+        ),
       ),
-      _toggle(
-        '精选／上下滑自动连播',
-        s.featuredAutoAdvance,
-        controller.setFeaturedAutoAdvance,
-        '播完自动播放下一条，关闭时循环当前视频',
+      _a(
+        'playback.featuredAutoAdvance',
+        _toggle(
+          '精选／上下滑自动连播',
+          s.featuredAutoAdvance,
+          controller.setFeaturedAutoAdvance,
+          '播完自动播放下一条，关闭时循环当前视频',
+        ),
       ),
 
       KeyedSubtree(
         key: widget.officialSkip,
-        child: _toggle(
-          '自动跳过官方片头／片尾',
-          s.autoSkipPgcIntroOutro,
-          controller.setAutoSkipPgcIntroOutro,
-          '适用于番剧、国创和剧集，使用 B站提供的区间。空降助手自动跳过片头／片尾时也优先使用官方区间，缺失时使用空降数据。',
+        child: _a(
+          'playback.officialSkip',
+          _toggle(
+            '自动跳过官方片头／片尾',
+            s.autoSkipPgcIntroOutro,
+            controller.setAutoSkipPgcIntroOutro,
+            '适用于番剧、国创和剧集，使用 B站提供的区间。空降助手自动跳过片头／片尾时也优先使用官方区间，缺失时使用空降数据。',
+          ),
         ),
       ),
     ]),
     SettingsGroup('进度与续播', [
-      _toggle(
-        '记住播放进度',
-        s.resumePlayback,
-        controller.setResumePlayback,
-        '优先从本地记录继续观看，没有本地记录时使用云端进度',
+      _a(
+        'playback.resumePlayback',
+        _toggle(
+          '记住播放进度',
+          s.resumePlayback,
+          controller.setResumePlayback,
+          '优先从本地记录继续观看，没有本地记录时使用云端进度',
+        ),
       ),
-      _choices('进度上报接口', s.playbackProgressReporting, const {
-        PlaybackProgressReporting.automatic: '自动',
-        PlaybackProgressReporting.app: '客户端',
-        PlaybackProgressReporting.web: '网页端',
-      }, controller.setPlaybackProgressReporting),
+      _a(
+        'playback.progressReporting',
+        _choices('进度上报接口', s.playbackProgressReporting, const {
+          PlaybackProgressReporting.automatic: '自动',
+          PlaybackProgressReporting.app: '客户端',
+          PlaybackProgressReporting.web: '网页端',
+        }, controller.setPlaybackProgressReporting),
+      ),
       const Text(
         '自动模式下，App 推荐优先使用客户端接口，其他来源使用网页端。客户端接口需要 App 登录凭据。',
         style: TextStyle(fontSize: 12),
@@ -1392,22 +1807,28 @@ final class _SettingsCategoryPageState
         rates: s.playbackRates,
         onChanged: controller.setPlaybackRates,
       ),
-      _choices(
-        '默认播放倍速',
-        s.defaultPlaybackRate,
-        {for (final rate in s.playbackRates) rate: '${rate}x'},
-        controller.setDefaultPlaybackRate,
-        menu: true,
+      _a(
+        'playback.defaultRate',
+        _choices(
+          '默认播放倍速',
+          s.defaultPlaybackRate,
+          {for (final rate in s.playbackRates) rate: '${rate}x'},
+          controller.setDefaultPlaybackRate,
+          menu: true,
+        ),
       ),
       const Text(
         '启动时使用默认倍速；关闭倍速记忆后，每个新视频、分 P 和剧集都使用此倍速',
         style: TextStyle(fontSize: 12),
       ),
-      _toggle(
-        '记忆播放倍速',
-        s.rememberPlaybackRate,
-        controller.setRememberPlaybackRate,
-        '开启后，本次运行中的后续视频继承最近手动选择的倍速；重启应用使用默认倍速',
+      _a(
+        'playback.rememberRate',
+        _toggle(
+          '记忆播放倍速',
+          s.rememberPlaybackRate,
+          controller.setRememberPlaybackRate,
+          '开启后，本次运行中的后续视频继承最近手动选择的倍速；重启应用使用默认倍速',
+        ),
       ),
     ]),
   ];
@@ -1421,36 +1842,45 @@ final class _SettingsCategoryPageState
           onUpdate: (change) => _save(() => controller.update(change)),
         )
       else ...[
-        _choices(
-          '视频默认清晰度',
-          s.preferredQuality,
-          videoQualityOptions,
-          controller.setPreferredQuality,
-          menu: true,
+        _a(
+          'quality.videoQuality',
+          _choices(
+            '视频默认清晰度',
+            s.preferredQuality,
+            videoQualityOptions,
+            controller.setPreferredQuality,
+            menu: true,
+          ),
         ),
         const Text('按接口返回的可用清晰度选择；权限和片源限制仍适用', style: TextStyle(fontSize: 12)),
-        _choices(
-          '直播默认清晰度',
-          s.preferredLiveQuality,
-          AppSettings.liveQualityOptions,
-          controller.setPreferredLiveQuality,
-          menu: true,
+        _a(
+          'quality.liveQuality',
+          _choices(
+            '直播默认清晰度',
+            s.preferredLiveQuality,
+            AppSettings.liveQualityOptions,
+            controller.setPreferredLiveQuality,
+            menu: true,
+          ),
         ),
       ],
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('直播流偏好'),
-        subtitle: Text('${s.liveStreamPreference.label}；可在直播播放页选择并记住组合'),
-        trailing: s.liveStreamPreference.isAutomatic
-            ? null
-            : TextButton(
-                onPressed: () => _save(
-                  () => controller.setLiveStreamPreference(
-                    LiveStreamPreference.automatic,
+      _a(
+        'quality.liveStreamPreference',
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('直播流偏好'),
+          subtitle: Text('${s.liveStreamPreference.label}；可在直播播放页选择并记住组合'),
+          trailing: s.liveStreamPreference.isAutomatic
+              ? null
+              : TextButton(
+                  onPressed: () => _save(
+                    () => controller.setLiveStreamPreference(
+                      LiveStreamPreference.automatic,
+                    ),
                   ),
+                  child: const Text('恢复自动'),
                 ),
-                child: const Text('恢复自动'),
-              ),
+        ),
       ),
       const Text(
         '用于新打开的直播间；自动由服务端选择清晰度，权限和直播源限制仍适用。当前直播间的手动选择保持不变。',
@@ -1458,26 +1888,32 @@ final class _SettingsCategoryPageState
       ),
     ]),
     SettingsGroup('视频编码与输出', [
-      _choices(
-        '优先视频编码',
-        s.preferredVideoCodec,
-        const {
-          VideoCodecPreference.h264: 'H.264 / AVC（默认）',
-          VideoCodecPreference.hevc: 'H.265 / HEVC',
-          VideoCodecPreference.av1: 'AV1',
-          VideoCodecPreference.dolbyVision: '杜比视界 / dvh1',
-        },
-        controller.setPreferredVideoCodec,
-        menu: true,
+      _a(
+        'quality.videoCodec',
+        _choices(
+          '优先视频编码',
+          s.preferredVideoCodec,
+          const {
+            VideoCodecPreference.h264: 'H.264 / AVC（默认）',
+            VideoCodecPreference.hevc: 'H.265 / HEVC',
+            VideoCodecPreference.av1: 'AV1',
+            VideoCodecPreference.dolbyVision: '杜比视界 / dvh1',
+          },
+          controller.setPreferredVideoCodec,
+          menu: true,
+        ),
       ),
       const Text(
         '用于视频和影视：先选择可用清晰度，再选择编码。直播在播放页独立选择协议、格式与编码；杜比实际显示效果取决于设备和输出。',
         style: TextStyle(fontSize: 12),
       ),
-      _choices('视频解码方式', s.videoDecoding, const {
-        VideoDecodingPreference.software: '软件解码',
-        VideoDecodingPreference.automatic: '硬件解码（优先）',
-      }, controller.setVideoDecoding),
+      _a(
+        'quality.videoDecoding',
+        _choices('视频解码方式', s.videoDecoding, const {
+          VideoDecodingPreference.software: '软件解码',
+          VideoDecodingPreference.automatic: '硬件解码（优先）',
+        }, controller.setVideoDecoding),
+      ),
       Text(
         s.videoDecoding == VideoDecodingPreference.automatic
             ? '优先使用硬件解码，不支持当前编码时回退软件解码。'
@@ -1485,16 +1921,19 @@ final class _SettingsCategoryPageState
         style: const TextStyle(fontSize: 12),
       ),
       if (defaultTargetPlatform == TargetPlatform.android) ...[
-        _choices(
-          'Android 视频输出',
-          s.androidVideoOutput,
-          const {
-            AndroidVideoOutputPreference.renderedTexture: '兼容渲染',
-            AndroidVideoOutputPreference.directTexture: '解码直出纹理（实验）',
-            AndroidVideoOutputPreference.layeredSurface: '原生独立分层（默认）',
-          },
-          controller.setAndroidVideoOutput,
-          enabled: s.videoDecoding == VideoDecodingPreference.automatic,
+        _a(
+          'quality.androidVideoOutput',
+          _choices(
+            'Android 视频输出',
+            s.androidVideoOutput,
+            const {
+              AndroidVideoOutputPreference.renderedTexture: '兼容渲染',
+              AndroidVideoOutputPreference.directTexture: '解码直出纹理（实验）',
+              AndroidVideoOutputPreference.layeredSurface: '原生独立分层（默认）',
+            },
+            controller.setAndroidVideoOutput,
+            enabled: s.videoDecoding == VideoDecodingPreference.automatic,
+          ),
         ),
         Text(
           s.videoDecoding == VideoDecodingPreference.software
@@ -1509,12 +1948,15 @@ final class _SettingsCategoryPageState
           defaultTargetPlatform == TargetPlatform.macOS ||
           defaultTargetPlatform == TargetPlatform.windows ||
           defaultTargetPlatform == TargetPlatform.linux) ...[
-        _choices(
-          '视频输出',
-          s.nativeVideoLayer,
-          const {false: '兼容渲染', true: '原生独立分层（默认）'},
-          controller.setNativeVideoLayer,
-          enabled: s.videoDecoding == VideoDecodingPreference.automatic,
+        _a(
+          'quality.videoOutput',
+          _choices(
+            '视频输出',
+            s.nativeVideoLayer,
+            const {false: '兼容渲染', true: '原生独立分层（默认）'},
+            controller.setNativeVideoLayer,
+            enabled: s.videoDecoding == VideoDecodingPreference.automatic,
+          ),
         ),
         Text(
           s.videoDecoding == VideoDecodingPreference.software
@@ -1528,11 +1970,14 @@ final class _SettingsCategoryPageState
         style: TextStyle(fontSize: 12),
       ),
       if (defaultTargetPlatform == TargetPlatform.windows) ...[
-        _choices('自动切换系统 HDR', s.windowsHdrSwitch, const {
-          WindowsHdrSwitch.off: '关闭',
-          WindowsHdrSwitch.fullscreenOnly: '仅全屏',
-          WindowsHdrSwitch.always: '始终自动',
-        }, controller.setWindowsHdrSwitch),
+        _a(
+          'quality.windowsHdrSwitch',
+          _choices('自动切换系统 HDR', s.windowsHdrSwitch, const {
+            WindowsHdrSwitch.off: '关闭',
+            WindowsHdrSwitch.fullscreenOnly: '仅全屏',
+            WindowsHdrSwitch.always: '始终自动',
+          }, controller.setWindowsHdrSwitch),
+        ),
         const Text(
           '播放 HDR 或杜比视界视频时，自动开启当前显示器的 HDR，退出对应播放模式后恢复。切换时整个屏幕可能短暂黑屏。关闭此项仍可使用已手动开启的 HDR。',
           style: TextStyle(fontSize: 12),
@@ -1540,23 +1985,32 @@ final class _SettingsCategoryPageState
       ],
     ]),
     SettingsGroup('画面增强', [
-      _choices('超分辨率', s.superResolution, const {
-        SuperResolution.off: '关闭',
-        SuperResolution.efficiency: '效率',
-        SuperResolution.quality: '画质',
-      }, controller.setSuperResolution),
-      const Text('Anime4K 修复动画线条并在放大时增强细节。画质档需要更多 GPU 资源，卡顿或发热时建议改用效率档。'),
-      _toggle(
-        '仅对番剧和国创自动开启',
-        s.animeOnlySuperResolution,
-        controller.setAnimeOnlySuperResolution,
-        '关闭此限制后，所选档位也用于其他点播视频。播放器内可临时调整当前视频。',
+      _a(
+        'quality.superResolution',
+        _choices('超分辨率', s.superResolution, const {
+          SuperResolution.off: '关闭',
+          SuperResolution.efficiency: '效率',
+          SuperResolution.quality: '画质',
+        }, controller.setSuperResolution),
       ),
-      _toggle(
-        '插帧（实验性）',
-        s.frameInterpolation,
-        controller.setFrameInterpolation,
-        '在支持显示同步的输出上混合相邻帧，减轻运动抖动，可能出现重影。',
+      const Text('Anime4K 修复动画线条并在放大时增强细节。画质档需要更多 GPU 资源，卡顿或发热时建议改用效率档。'),
+      _a(
+        'quality.animeOnlySuperResolution',
+        _toggle(
+          '仅对番剧和国创自动开启',
+          s.animeOnlySuperResolution,
+          controller.setAnimeOnlySuperResolution,
+          '关闭此限制后，所选档位也用于其他点播视频。播放器内可临时调整当前视频。',
+        ),
+      ),
+      _a(
+        'quality.frameInterpolation',
+        _toggle(
+          '插帧（实验性）',
+          s.frameInterpolation,
+          controller.setFrameInterpolation,
+          '在支持显示同步的输出上混合相邻帧，减轻运动抖动，可能出现重影。',
+        ),
       ),
       const Text(
         '仅适用于兼容的 SDR 点播画面。直播、预览、HDR、解码直出和系统杜比播放器保留原有输出。',
@@ -1564,46 +2018,57 @@ final class _SettingsCategoryPageState
       ),
     ]),
     SettingsGroup('音质与音量', [
-      _choices(
-        '优先音质',
-        s.preferredAudioQuality,
-        {
-          for (final quality in AudioQualityPreference.values)
-            quality: quality.label,
-        },
-        controller.setPreferredAudioQuality,
-        menu: true,
+      _a(
+        'quality.audioQuality',
+        _choices(
+          '优先音质',
+          s.preferredAudioQuality,
+          {
+            for (final quality in AudioQualityPreference.values)
+              quality: quality.label,
+          },
+          controller.setPreferredAudioQuality,
+          menu: true,
+        ),
       ),
       const Text('适用于视频和影视；优先所选音质，缺少时回退到普通 AAC。下次加载播放源时生效。'),
       if (defaultTargetPlatform == TargetPlatform.android) ...[
-        _choices(
-          '音频输出',
-          s.androidAudioOutput.driver,
-          {
-            for (final driver in AndroidAudioDriver.values)
-              driver: driver.label,
-          },
-          (driver) => controller.update(
-            (c) => c.copyWith(
-              androidAudioOutput: c.androidAudioOutput.copyWith(driver: driver),
+        _a(
+          'quality.androidAudioDriver',
+          _choices(
+            '音频输出',
+            s.androidAudioOutput.driver,
+            {
+              for (final driver in AndroidAudioDriver.values)
+                driver: driver.label,
+            },
+            (driver) => controller.update(
+              (c) => c.copyWith(
+                androidAudioOutput: c.androidAudioOutput.copyWith(
+                  driver: driver,
+                ),
+              ),
             ),
+            menu: true,
           ),
-          menu: true,
         ),
         Text(
           s.androidAudioOutput.driverHint,
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        _choices(
-          '音频性能模式',
-          s.androidAudioOutput.mode,
-          {
-            for (final mode in AndroidAudioPerformanceMode.values)
-              mode: mode.label,
-          },
-          (mode) => controller.update(
-            (c) => c.copyWith(
-              androidAudioOutput: c.androidAudioOutput.copyWith(mode: mode),
+        _a(
+          'quality.androidAudioPerformance',
+          _choices(
+            '音频性能模式',
+            s.androidAudioOutput.mode,
+            {
+              for (final mode in AndroidAudioPerformanceMode.values)
+                mode: mode.label,
+            },
+            (mode) => controller.update(
+              (c) => c.copyWith(
+                androidAudioOutput: c.androidAudioOutput.copyWith(mode: mode),
+              ),
             ),
           ),
         ),
@@ -1612,21 +2077,27 @@ final class _SettingsCategoryPageState
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
-      _toggle(
-        '全局音量记忆',
-        s.rememberVolumeGlobally,
-        controller.setRememberVolumeGlobally,
-        '开启后忽略默认音量，记住最近使用的音量，重启应用后继续使用',
+      _a(
+        'quality.rememberVolume',
+        _toggle(
+          '全局音量记忆',
+          s.rememberVolumeGlobally,
+          controller.setRememberVolumeGlobally,
+          '开启后忽略默认音量，记住最近使用的音量，重启应用后继续使用',
+        ),
       ),
-      _slider(
-        '默认音量',
-        s.defaultVolume,
-        0,
-        100,
-        controller.setDefaultVolume,
-        '%',
-        true,
-        !s.rememberVolumeGlobally,
+      _a(
+        'quality.defaultVolume',
+        _slider(
+          '默认音量',
+          s.defaultVolume,
+          0,
+          100,
+          controller.setDefaultVolume,
+          '%',
+          true,
+          !s.rememberVolumeGlobally,
+        ),
       ),
       Text(
         s.rememberVolumeGlobally
@@ -1647,98 +2118,139 @@ final class _SettingsCategoryPageState
         onDoubleTapChanged: (action) =>
             unawaited(_save(() => controller.setPlayerDoubleTapAction(action))),
       ),
-      _toggle(
-        '隐藏控件时显示底部进度条',
-        s.showCollapsedProgress,
-        controller.setShowCollapsedProgress,
-        '视频和影视播放时，在画面底部显示细进度条',
+      _a(
+        'controls.collapsedProgress',
+        _toggle(
+          '隐藏控件时显示底部进度条',
+          s.showCollapsedProgress,
+          controller.setShowCollapsedProgress,
+          '视频和影视播放时，在画面底部显示细进度条',
+        ),
       ),
-      _toggle(
-        '高能进度条',
-        s.highEnergyProgressEnabled,
-        controller.setHighEnergyProgressEnabled,
-        '显示视频热度曲线；有章节时优先显示章节',
+      _a(
+        'controls.highEnergyProgress',
+        _toggle(
+          '高能进度条',
+          s.highEnergyProgressEnabled,
+          controller.setHighEnergyProgressEnabled,
+          '显示视频热度曲线；有章节时优先显示章节',
+        ),
       ),
-      _SettingSlider(
-        title: '精选／上下滑背景不透明度',
-        value: s.featuredOverlayBackgroundOpacity,
-        min: 0,
-        max: 100,
-        suffix: '%',
-        fractionDigits: 0,
-        save: (value) =>
-            _save(() => controller.setFeaturedOverlayBackgroundOpacity(value)),
+      _a(
+        'controls.featuredOverlayOpacity',
+        _SettingSlider(
+          title: '精选／上下滑背景不透明度',
+          value: s.featuredOverlayBackgroundOpacity,
+          min: 0,
+          max: 100,
+          suffix: '%',
+          fractionDigits: 0,
+          save: (value) => _save(
+            () => controller.setFeaturedOverlayBackgroundOpacity(value),
+          ),
+        ),
       ),
     ]),
     SettingsGroup('触摸手势', [
-      _toggle(
-        '双指缩小视频',
-        s.playerShrinkVideo,
-        (v) => controller.update((c) => c.copyWith(playerShrinkVideo: v)),
-        '双指缩放和移动画面，允许缩小至 0.75 倍，最大放大至 2 倍',
-      ),
-      _toggle(
-        '中部滑动切换全屏',
-        s.playerFullscreenGesture,
-        (v) => controller.update((c) => c.copyWith(playerFullscreenGesture: v)),
-        '触摸视频中间三分之一区域，上滑进入全屏，下滑退出',
-      ),
-      _toggle(
-        '全屏手势反向',
-        s.playerFullscreenGestureReverse,
-        (v) => controller.update(
-          (c) => c.copyWith(playerFullscreenGestureReverse: v),
+      _a(
+        'controls.shrinkVideo',
+        _toggle(
+          '双指缩小视频',
+          s.playerShrinkVideo,
+          (v) => controller.update((c) => c.copyWith(playerShrinkVideo: v)),
+          '双指缩放和移动画面，允许缩小至 0.75 倍，最大放大至 2 倍',
         ),
-        '开启后中部下滑进入全屏，上滑退出',
       ),
-      _toggle(
-        '滑动调节亮度和音量',
-        s.fullscreenSwipeControls,
-        controller.setFullscreenSwipeControls,
-        '普通和全屏画面均可用，触摸左侧三分之一调亮度，右侧三分之一调音量',
+      _a(
+        'controls.fullscreenGesture',
+        _toggle(
+          '中部滑动切换全屏',
+          s.playerFullscreenGesture,
+          (v) =>
+              controller.update((c) => c.copyWith(playerFullscreenGesture: v)),
+          '触摸视频中间三分之一区域，上滑进入全屏，下滑退出',
+        ),
+      ),
+      _a(
+        'controls.fullscreenGestureReverse',
+        _toggle(
+          '全屏手势反向',
+          s.playerFullscreenGestureReverse,
+          (v) => controller.update(
+            (c) => c.copyWith(playerFullscreenGestureReverse: v),
+          ),
+          '开启后中部下滑进入全屏，上滑退出',
+        ),
+      ),
+      _a(
+        'controls.fullscreenSwipeControls',
+        _toggle(
+          '滑动调节亮度和音量',
+          s.fullscreenSwipeControls,
+          controller.setFullscreenSwipeControls,
+          '普通和全屏画面均可用，触摸左侧三分之一调亮度，右侧三分之一调音量',
+        ),
       ),
       if (SystemMediaVolume.isSupported)
-        _choices('右侧滑动调节', s.swipeVolumeTarget, const {
-          SwipeVolumeTarget.system: '系统音量',
-          SwipeVolumeTarget.player: '应用内播放音量',
-        }, controller.setSwipeVolumeTarget),
+        _a(
+          'controls.swipeVolumeTarget',
+          _choices('右侧滑动调节', s.swipeVolumeTarget, const {
+            SwipeVolumeTarget.system: '系统音量',
+            SwipeVolumeTarget.player: '应用内播放音量',
+          }, controller.setSwipeVolumeTarget),
+        ),
     ]),
     SettingsGroup('视频互动', [
-      _toggle(
-        '快速收藏',
-        s.quickFavorite,
-        controller.setQuickFavorite,
-        '开启后，点按「收藏」会保存到默认收藏夹，长按「收藏」或点按「已收藏」可选择收藏夹。关闭后，每次点按都打开选择框。',
+      _a(
+        'controls.quickFavorite',
+        _toggle(
+          '快速收藏',
+          s.quickFavorite,
+          controller.setQuickFavorite,
+          '开启后，点按「收藏」会保存到默认收藏夹，长按「收藏」或点按「已收藏」可选择收藏夹。关闭后，每次点按都打开选择框。',
+        ),
       ),
     ]),
     SettingsGroup('播放页信息', [
-      _toggle(
-        '进入播放页默认显示评论区',
-        s.defaultShowComments,
-        controller.setDefaultShowComments,
-        '打开视频、影视或课程时优先显示评论区，关闭时默认显示简介',
+      _a(
+        'controls.defaultShowComments',
+        _toggle(
+          '进入播放页默认显示评论区',
+          s.defaultShowComments,
+          controller.setDefaultShowComments,
+          '打开视频、影视或课程时优先显示评论区，关闭时默认显示简介',
+        ),
       ),
-      _toggle(
-        '自动收起播放页侧边栏',
-        s.autoCollapsePlaybackSidebar,
-        controller.setAutoCollapsePlaybackSidebar,
-        '进入播放页时默认收起右侧或画面下方的信息，可手动展开',
+      _a(
+        'controls.autoCollapsePlaybackSidebar',
+        _toggle(
+          '自动收起播放页侧边栏',
+          s.autoCollapsePlaybackSidebar,
+          controller.setAutoCollapsePlaybackSidebar,
+          '进入播放页时默认收起右侧或画面下方的信息，可手动展开',
+        ),
       ),
     ]),
     SettingsGroup('左右布局', [
-      _breakpoint(s, controller, LayoutBreakpoint.playback),
-      _slider(
-        '播放页右侧栏宽度',
-        s.responsiveLayout.playbackSidebarWidth,
-        ResponsiveLayoutSettings.minPlaybackSidebarWidth,
-        ResponsiveLayoutSettings.maxPlaybackSidebarWidth,
-        controller.setPlaybackSidebarWidth,
-        ' 逻辑像素',
-        false,
-        true,
-        (ResponsiveLayoutSettings.maxPlaybackSidebarWidth -
-                ResponsiveLayoutSettings.minPlaybackSidebarWidth) ~/
-            10,
+      _a(
+        'controls.playbackSplitBreakpoint',
+        _breakpoint(s, controller, LayoutBreakpoint.playback),
+      ),
+      _a(
+        'controls.playbackSidebarWidth',
+        _slider(
+          '播放页右侧栏宽度',
+          s.responsiveLayout.playbackSidebarWidth,
+          ResponsiveLayoutSettings.minPlaybackSidebarWidth,
+          ResponsiveLayoutSettings.maxPlaybackSidebarWidth,
+          controller.setPlaybackSidebarWidth,
+          ' 逻辑像素',
+          false,
+          true,
+          (ResponsiveLayoutSettings.maxPlaybackSidebarWidth -
+                  ResponsiveLayoutSettings.minPlaybackSidebarWidth) ~/
+              10,
+        ),
       ),
       const Text(
         '视频、影视、直播和课程的左右布局共用，默认 380。窗口较窄时会为播放器保留空间。',
@@ -1750,11 +2262,24 @@ final class _SettingsCategoryPageState
         (PlaybackSplitPage.course, '课程页左右布局样式'),
         (PlaybackSplitPage.live, '直播页左右布局样式'),
       ])
-        _choices(label, s.responsiveLayout.playbackSplitStyleFor(page), const {
-          PlaybackSplitStyle.automatic: '自动',
-          PlaybackSplitStyle.right: '信息在右侧',
-          PlaybackSplitStyle.below: '信息在下方',
-        }, (style) => controller.setPlaybackSplitStyle(page, style)),
+        _a(
+          switch (page) {
+            PlaybackSplitPage.video => 'controls.videoSplitStyle',
+            PlaybackSplitPage.pgc => 'controls.pgcSplitStyle',
+            PlaybackSplitPage.course => 'controls.courseSplitStyle',
+            PlaybackSplitPage.live => 'controls.liveSplitStyle',
+          },
+          _choices(
+            label,
+            s.responsiveLayout.playbackSplitStyleFor(page),
+            const {
+              PlaybackSplitStyle.automatic: '自动',
+              PlaybackSplitStyle.right: '信息在右侧',
+              PlaybackSplitStyle.below: '信息在下方',
+            },
+            (style) => controller.setPlaybackSplitStyle(page, style),
+          ),
+        ),
       const Text(
         '进入左右布局后，自动模式会在画面上下留白足够时将信息放到画面下方。',
         style: TextStyle(fontSize: 12),
@@ -1765,64 +2290,79 @@ final class _SettingsCategoryPageState
   List<Widget> _sponsor(AppSettings s, SettingsController controller) => [
     SettingsGroup('跳过方式', [
       const Text('开启后向所选服务器查询当前视频片段，不传账号。默认手动提示并选中全部类别，也可关闭或改为自动跳过。'),
-      _choices('工作模式', s.sponsorBlockMode, const {
-        SponsorBlockMode.disabled: '关闭',
-        SponsorBlockMode.manual: '手动提示',
-        SponsorBlockMode.automatic: '自动跳过',
-      }, controller.setSponsorBlockMode),
-      SponsorBlockServerSetting(
-        serverUrl: s.sponsorBlockServerUrl,
-        contentPadding: EdgeInsets.zero,
-        onChanged: (value) =>
-            _save(() => controller.setSponsorBlockServerUrl(value)),
+      _a(
+        'sponsor.mode',
+        _choices('工作模式', s.sponsorBlockMode, const {
+          SponsorBlockMode.disabled: '关闭',
+          SponsorBlockMode.manual: '手动提示',
+          SponsorBlockMode.automatic: '自动跳过',
+        }, controller.setSponsorBlockMode),
       ),
-      _slider(
-        '跳过按钮底部距离',
-        s.sponsorBlockBottomPadding,
-        0,
-        240,
-        controller.setSponsorBlockBottomPadding,
-        ' px',
+      _a(
+        'sponsor.serverUrl',
+        SponsorBlockServerSetting(
+          serverUrl: s.sponsorBlockServerUrl,
+          contentPadding: EdgeInsets.zero,
+          onChanged: (value) =>
+              _save(() => controller.setSponsorBlockServerUrl(value)),
+        ),
+      ),
+      _a(
+        'sponsor.bottomPadding',
+        _slider(
+          '跳过按钮底部距离',
+          s.sponsorBlockBottomPadding,
+          0,
+          240,
+          controller.setSponsorBlockBottomPadding,
+          ' px',
+        ),
       ),
     ]),
     SettingsGroup('片段类别（可多选）', [
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final entry in const {
-            'sponsor': '赞助广告',
-            'intro': '片头',
-            'outro': '片尾',
-            'selfpromo': '自我推广',
-            'interaction': '互动提醒',
-            'preview': '预告',
-          }.entries)
-            FilterChip(
-              label: Text(entry.value),
-              selected: s.sponsorBlockCategories.contains(entry.key),
-              onSelected: (selected) => _save(
-                () => controller.setSponsorBlockCategories(
-                  selected
-                      ? [...s.sponsorBlockCategories, entry.key]
-                      : s.sponsorBlockCategories
-                            .where((v) => v != entry.key)
-                            .toList(),
+      _a(
+        'sponsor.categories',
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final entry in const {
+              'sponsor': '赞助广告',
+              'intro': '片头',
+              'outro': '片尾',
+              'selfpromo': '自我推广',
+              'interaction': '互动提醒',
+              'preview': '预告',
+            }.entries)
+              FilterChip(
+                label: Text(entry.value),
+                selected: s.sponsorBlockCategories.contains(entry.key),
+                onSelected: (selected) => _save(
+                  () => controller.setSponsorBlockCategories(
+                    selected
+                        ? [...s.sponsorBlockCategories, entry.key]
+                        : s.sponsorBlockCategories
+                              .where((v) => v != entry.key)
+                              .toList(),
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     ]),
     SettingsGroup('官方区间', [
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('自动跳过官方片头／片尾'),
-        subtitle: Text(
-          '${s.autoSkipPgcIntroOutro ? "已开启" : "已关闭"} · 前往「播放与进度」设置',
+      _a(
+        'sponsor.officialSkip',
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('自动跳过官方片头／片尾'),
+          subtitle: Text(
+            '${s.autoSkipPgcIntroOutro ? "已开启" : "已关闭"} · 前往「播放与进度」设置',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: widget.showOfficialSkip,
         ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: widget.showOfficialSkip,
       ),
     ]),
   ];
@@ -1831,11 +2371,14 @@ final class _SettingsCategoryPageState
     final images = SettingsGroup('图片缓存', [
       KeyedSubtree(
         key: widget.imageCache,
-        child: _toggle(
-          '缓存图片',
-          s.cacheImages,
-          controller.setCacheImages,
-          '当前${s.cacheImages ? "已开启" : "已关闭"}。共享封面和头像缓存，减少切换页面时的重复加载。关闭后停止读取和写入图片缓存，当前已显示的图片保留。',
+        child: _a(
+          'cache.images',
+          _toggle(
+            '缓存图片',
+            s.cacheImages,
+            controller.setCacheImages,
+            '当前${s.cacheImages ? "已开启" : "已关闭"}。共享封面和头像缓存，减少切换页面时的重复加载。关闭后停止读取和写入图片缓存，当前已显示的图片保留。',
+          ),
         ),
       ),
     ]);
@@ -1843,7 +2386,7 @@ final class _SettingsCategoryPageState
     return [
       if (tv) images,
       SettingsGroup('播放线路', [
-        CdnSettingsTile(preference: s.mediaCdn),
+        _a('cache.cdn', CdnSettingsTile(preference: s.mediaCdn)),
         const Text(
           '自动沿用接口调度；运营商偏好优先使用返回线路，也可选择具体 CDN 节点。连接失败时尝试原始备用地址。',
           style: TextStyle(fontSize: 12),
@@ -1854,11 +2397,14 @@ final class _SettingsCategoryPageState
         const Text('打开线路列表后自动测速，每个地址最多读取 1 MiB。'),
       ]),
       SettingsGroup('播放缓存', [
-        PlaybackCacheSettingsTile(
-          value: s.playbackCache,
-          save: (value) => _save(
-            () => controller.update(
-              (current) => current.copyWith(playbackCache: value),
+        _a(
+          'cache.playbackCache',
+          PlaybackCacheSettingsTile(
+            value: s.playbackCache,
+            save: (value) => _save(
+              () => controller.update(
+                (current) => current.copyWith(playbackCache: value),
+              ),
             ),
           ),
         ),
@@ -1866,8 +2412,10 @@ final class _SettingsCategoryPageState
       if (!tv) images,
     ];
   }
+  // 二改结束
 }
 
+// 二改开始：关于页设置项搜索锚点
 final class _AboutSettingsContent extends ConsumerWidget {
   const _AboutSettingsContent();
 
@@ -1880,44 +2428,51 @@ final class _AboutSettingsContent extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text('一个专注观看体验的跨平台 Bilibili 第三方客户端'),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('BiliSail（哔帆）'),
-          subtitle: Text(
-            version.value?.label ?? (version.hasError ? '版本信息暂不可用' : '正在读取版本…'),
-          ),
-          onTap: () => showAboutDialog(
-            context: context,
-            applicationName: 'BiliSail（哔帆）',
-            applicationVersion: version.value?.label ?? '',
-            children: const [
-              Text('一个专注观看体验的跨平台 Bilibili 第三方客户端'),
-              SizedBox(height: 12),
-              ..._usageNotice,
-            ],
+        SettingsSearchAnchor(
+          id: 'about.version',
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('BiliSail（哔帆）'),
+            subtitle: Text(
+              version.value?.label ??
+                  (version.hasError ? '版本信息暂不可用' : '正在读取版本…'),
+            ),
+            onTap: () => showAboutDialog(
+              context: context,
+              applicationName: 'BiliSail（哔帆）',
+              applicationVersion: version.value?.label ?? '',
+              children: const [
+                Text('一个专注观看体验的跨平台 Bilibili 第三方客户端'),
+                SizedBox(height: 12),
+                ..._usageNotice,
+              ],
+            ),
           ),
         ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Row(
-            children: [
-              Icon(
-                Icons.star_border_rounded,
-                size: 20,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(width: 6),
-              const Flexible(child: Text('在 GitHub 上点亮 Star')),
-            ],
+        SettingsSearchAnchor(
+          id: 'about.star',
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Row(
+              children: [
+                Icon(
+                  Icons.star_border_rounded,
+                  size: 20,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 6),
+                const Flexible(child: Text('在 GitHub 上点亮 Star')),
+              ],
+            ),
+            subtitle: Text(AppUpdateLinks.repository.toString()),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () async {
+              final opened = await controller.openRepository();
+              if (!opened && context.mounted) {
+                showAppNotice(context, '无法打开浏览器，请复制 GitHub 地址访问');
+              }
+            },
           ),
-          subtitle: Text(AppUpdateLinks.repository.toString()),
-          trailing: const Icon(Icons.open_in_new),
-          onTap: () async {
-            final opened = await controller.openRepository();
-            if (!opened && context.mounted) {
-              showAppNotice(context, '无法打开浏览器，请复制 GitHub 地址访问');
-            }
-          },
         ),
         if (TelevisionScope.maybeOf(context) case final scope?) ...[
           TextButton.icon(
@@ -1929,17 +2484,20 @@ final class _AboutSettingsContent extends ConsumerWidget {
           Text(_apkArchitectures(scope.abis)),
         ],
         const SizedBox(height: 8),
-        FilledButton.icon(
-          onPressed: update.checking
-              ? null
-              : () => unawaited(controller.checkManually()),
-          icon: update.checking
-              ? const SizedBox.square(
-                  dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.system_update_alt),
-          label: Text(update.checking ? '正在检查更新…' : '检查更新'),
+        SettingsSearchAnchor(
+          id: 'about.checkUpdate',
+          child: FilledButton.icon(
+            onPressed: update.checking
+                ? null
+                : () => unawaited(controller.checkManually()),
+            icon: update.checking
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.system_update_alt),
+            label: Text(update.checking ? '正在检查更新…' : '检查更新'),
+          ),
         ),
         const SizedBox(height: 8),
         const Text('每天首次打开应用时会自动检查更新，每个新版本（含构建号）仅自动提醒一次。'),
@@ -1951,6 +2509,7 @@ final class _AboutSettingsContent extends ConsumerWidget {
       ],
     );
   }
+  // 二改结束
 }
 
 String _apkArchitectures(List<String> abis) {

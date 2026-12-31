@@ -4,6 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/platform/picture_in_picture_service.dart';
 import '../../core/presentation/television_scope.dart';
 import '../../features/settings/domain/app_settings.dart';
+// 二改开始：设置页搜索锚点支持
+import '../../features/settings/presentation/settings_search_anchor.dart';
+
+// 二改结束
 
 class MobileMiniPlayerSettings extends StatefulWidget {
   const MobileMiniPlayerSettings({
@@ -42,26 +46,34 @@ class _MobileMiniPlayerSettingsState extends State<MobileMiniPlayerSettings> {
             : MobileMiniPlayerMode.inApp;
         return Column(
           children: [
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('小窗播放方式'),
-              subtitle: Text(supported ? '再次打开小窗时生效' : '设备不支持画中画，当前使用应用内小窗'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [Text(mode.label), const Icon(Icons.chevron_right)],
+            // 二改开始：设置页搜索锚点支持
+            SettingsSearchAnchor(
+              id: 'playback.miniPlayerMode',
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('小窗播放方式'),
+                subtitle: Text(supported ? '再次打开小窗时生效' : '设备不支持画中画，当前使用应用内小窗'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [Text(mode.label), const Icon(Icons.chevron_right)],
+                ),
+                onTap: () => _choose(mode, supported),
               ),
-              onTap: () => _choose(mode, supported),
             ),
             if (mode == MobileMiniPlayerMode.inApp)
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('返回时自动小窗'),
-                subtitle: const Text('正在播放时，返回浏览页继续观看'),
-                value: widget.settings.autoMiniPlayerOnBack,
-                onChanged: (enabled) => widget.onUpdate(
-                  (s) => s.copyWith(autoMiniPlayerOnBack: enabled),
+              SettingsSearchAnchor(
+                id: 'playback.autoMiniPlayerOnBack',
+                child: SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('返回时自动小窗'),
+                  subtitle: const Text('正在播放时，返回浏览页继续观看'),
+                  value: widget.settings.autoMiniPlayerOnBack,
+                  onChanged: (enabled) => widget.onUpdate(
+                    (s) => s.copyWith(autoMiniPlayerOnBack: enabled),
+                  ),
                 ),
               ),
+            // 二改结束
           ],
         );
       },

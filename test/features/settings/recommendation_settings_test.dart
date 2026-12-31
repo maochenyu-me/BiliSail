@@ -473,10 +473,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(editor);
       await tester.pumpAndSettle();
+      // 二改开始：设置页搜索框也含 EditableText，限定到弹窗内
       expect(
-        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        tester
+            .widget<EditableText>(
+              find.descendant(
+                of: find.byType(AlertDialog),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .controller
+            .text,
         text,
       );
+      // 二改结束
       await tester.enterText(field, '');
       await tester.tap(save);
       await tester.pumpAndSettle();

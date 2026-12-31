@@ -4,6 +4,9 @@ import 'television_form_field.dart';
 
 import '../../domain/playback_rates.dart';
 import '../../core/presentation/television_scope.dart';
+// 二改开始：设置页搜索锚点支持
+import '../../features/settings/presentation/settings_search_anchor.dart';
+// 二改结束
 import 'app_dialog.dart';
 
 class PlaybackRateOptionsSetting extends StatefulWidget {
@@ -60,62 +63,67 @@ class _PlaybackRateOptionsSettingState
     await _save([...widget.rates, rate]);
   }
 
+  // 二改开始：设置页搜索锚点支持
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('倍速选项（${widget.rates.length}/${PlaybackRates.maxOptions}）'),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            for (final rate in widget.rates)
-              if (TelevisionScope.active(context) &&
-                  !PlaybackRates.requiredValues.contains(rate))
-                OutlinedButton.icon(
-                  onPressed: _saving ? null : () => _remove(rate),
-                  icon: const Icon(Icons.close),
-                  label: Text('删除 ${rate}x'),
-                )
-              else
-                InputChip(
-                  label: Text('${rate}x'),
-                  avatar: PlaybackRates.requiredValues.contains(rate)
-                      ? const Icon(Icons.lock_outline, size: 16)
-                      : null,
-                  deleteButtonTooltipMessage: '删除 ${rate}x',
-                  onDeleted:
-                      _saving || PlaybackRates.requiredValues.contains(rate)
-                      ? null
-                      : () => _remove(rate),
-                ),
-            OutlinedButton.icon(
-              onPressed:
-                  _saving || widget.rates.length >= PlaybackRates.maxOptions
-                  ? null
-                  : _add,
-              icon: const Icon(Icons.add, size: 18),
-              label: const Text('添加倍速'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '最多 9 项，0.5x、1.0x、2.0x 固定保留。删除默认倍速后回到 1.0x。',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        if (_error case final error?)
-          Text(
-            error,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+  Widget build(BuildContext context) => SettingsSearchAnchor(
+    id: 'playback.rateOptions',
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('倍速选项（${widget.rates.length}/${PlaybackRates.maxOptions}）'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final rate in widget.rates)
+                if (TelevisionScope.active(context) &&
+                    !PlaybackRates.requiredValues.contains(rate))
+                  OutlinedButton.icon(
+                    onPressed: _saving ? null : () => _remove(rate),
+                    icon: const Icon(Icons.close),
+                    label: Text('删除 ${rate}x'),
+                  )
+                else
+                  InputChip(
+                    label: Text('${rate}x'),
+                    avatar: PlaybackRates.requiredValues.contains(rate)
+                        ? const Icon(Icons.lock_outline, size: 16)
+                        : null,
+                    deleteButtonTooltipMessage: '删除 ${rate}x',
+                    onDeleted:
+                        _saving || PlaybackRates.requiredValues.contains(rate)
+                        ? null
+                        : () => _remove(rate),
+                  ),
+              OutlinedButton.icon(
+                onPressed:
+                    _saving || widget.rates.length >= PlaybackRates.maxOptions
+                    ? null
+                    : _add,
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('添加倍速'),
+              ),
+            ],
           ),
-      ],
+          const SizedBox(height: 8),
+          Text(
+            '最多 9 项，0.5x、1.0x、2.0x 固定保留。删除默认倍速后回到 1.0x。',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (_error case final error?)
+            Text(
+              error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+        ],
+      ),
     ),
   );
+  // 二改结束
 }
 
 class _AddPlaybackRateDialog extends StatefulWidget {

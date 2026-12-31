@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/presentation/television_scope.dart';
 import '../../features/settings/domain/app_settings.dart';
+// 二改开始：设置页搜索锚点支持
+import '../../features/settings/presentation/settings_search_anchor.dart';
+// 二改结束
 import 'settings_group.dart';
 import 'system_font_picker.dart';
 import 'television_step_slider.dart';
@@ -168,86 +171,116 @@ final class _DanmakuSettingsControlsState
       );
     }
 
-    final visible = _toggle(
-      '显示弹幕',
-      s.danmakuEnabled,
-      (s, v) => s.copyWith(danmakuEnabled: v),
+    // 二改开始：设置页搜索锚点支持
+    Widget a(String id, Widget child) =>
+        SettingsSearchAnchor(id: id, child: child);
+    final visible = a(
+      'danmaku.enabled',
+      _toggle(
+        '显示弹幕',
+        s.danmakuEnabled,
+        (s, v) => s.copyWith(danmakuEnabled: v),
+      ),
     );
-    final scroll = _toggle(
-      '隐藏滚动弹幕',
-      !s.danmakuScrollEnabled,
-      (s, v) => s.copyWith(danmakuScrollEnabled: !v),
+    final scroll = a(
+      'danmaku.hideScroll',
+      _toggle(
+        '隐藏滚动弹幕',
+        !s.danmakuScrollEnabled,
+        (s, v) => s.copyWith(danmakuScrollEnabled: !v),
+      ),
     );
     final area = <Widget>[
-      _slider(
-        '显示区域',
-        'danmaku-area',
-        s.danmakuArea,
-        .25,
-        1,
-        (s, v) => s.copyWith(danmakuArea: v),
+      a(
+        'danmaku.area',
+        _slider(
+          '显示区域',
+          'danmaku-area',
+          s.danmakuArea,
+          .25,
+          1,
+          (s, v) => s.copyWith(danmakuArea: v),
+        ),
       ),
       const Text('从顶部向下使用的最大区域，弹幕较少时不会铺满。'),
     ];
-    final size = _slider(
-      '字号缩放',
-      'danmaku-font-scale',
-      s.danmakuFontScale,
-      .2,
-      1.5,
-      (s, v) => s.copyWith(danmakuFontScale: v),
-      suffix: '×',
+    final size = a(
+      'danmaku.fontScale',
+      _slider(
+        '字号缩放',
+        'danmaku-font-scale',
+        s.danmakuFontScale,
+        .2,
+        1.5,
+        (s, v) => s.copyWith(danmakuFontScale: v),
+        suffix: '×',
+      ),
     );
-    final speed = _slider(
-      '滚动速度',
-      'danmaku-speed',
-      s.danmakuSpeed,
-      .5,
-      2,
-      (s, v) => s.copyWith(danmakuSpeed: v),
-      suffix: '×',
+    final speed = a(
+      'danmaku.speed',
+      _slider(
+        '滚动速度',
+        'danmaku-speed',
+        s.danmakuSpeed,
+        .5,
+        2,
+        (s, v) => s.copyWith(danmakuSpeed: v),
+        suffix: '×',
+      ),
     );
     final spacing = <Widget>[
-      _slider(
-        '弹幕行距',
-        'danmaku-line-spacing',
-        s.danmakuLineSpacing,
-        0,
-        100,
-        (s, v) => s.copyWith(danmakuLineSpacing: v),
-        divisions: 100,
-        suffix: ' px',
+      a(
+        'danmaku.lineSpacing',
+        _slider(
+          '弹幕行距',
+          'danmaku-line-spacing',
+          s.danmakuLineSpacing,
+          0,
+          100,
+          (s, v) => s.copyWith(danmakuLineSpacing: v),
+          divisions: 100,
+          suffix: ' px',
+        ),
       ),
       const Text('上一行文字底部到下一行文字顶部的距离，0 时两行紧挨着。'),
     ];
-    final opacity = _slider(
-      '不透明度',
-      'danmaku-opacity',
-      s.danmakuOpacity,
-      .2,
-      1,
-      (s, v) => s.copyWith(danmakuOpacity: v),
+    final opacity = a(
+      'danmaku.opacity',
+      _slider(
+        '不透明度',
+        'danmaku-opacity',
+        s.danmakuOpacity,
+        .2,
+        1,
+        (s, v) => s.copyWith(danmakuOpacity: v),
+      ),
     );
-    final topMargin = _slider(
-      '顶部距离',
-      'danmaku-top-margin',
-      s.danmakuTopMargin,
-      0,
-      200,
-      (s, v) => s.copyWith(danmakuTopMargin: v),
-      divisions: 50,
-      suffix: ' px',
+    final topMargin = a(
+      'danmaku.topMargin',
+      _slider(
+        '顶部距离',
+        'danmaku-top-margin',
+        s.danmakuTopMargin,
+        0,
+        200,
+        (s, v) => s.copyWith(danmakuTopMargin: v),
+        divisions: 50,
+        suffix: ' px',
+      ),
     );
     final limits = <Widget>[
-      _slider(
-        '同屏数量（0 为自动）',
-        'danmaku-on-screen',
-        s.danmakuMaxOnScreen.toDouble(),
-        0,
-        120,
-        (s, v) => s.copyWith(danmakuMaxOnScreen: v.round()),
-        divisions: 120,
-        suffix: ' 条',
+      a(
+        'danmaku.maxOnScreen',
+        _slider(
+          '同屏数量（0 为自动）',
+          'danmaku-on-screen',
+          s.danmakuMaxOnScreen.toDouble(),
+          0,
+          120,
+          (s, v) => s.copyWith(danmakuMaxOnScreen: v.round()),
+          divisions: 120,
+          suffix: ' 条',
+        ),
       ),
       const Text('同屏最多 120 条；实际数量还受每秒数量、显示区域和防重叠轨道限制。'),
       if (TelevisionScope.maybeOf(context) case final scope?
@@ -255,33 +288,43 @@ final class _DanmakuSettingsControlsState
         Text(
           '节省模式当前同屏上限为 ${scope.danmakuLimit(s.danmakuMaxOnScreen)} 条，保留原有设置。',
         ),
-      _slider(
-        '每秒最大数量（0 为不限）',
-        'danmaku-density',
-        s.danmakuMaxPerSecond.toDouble(),
-        0,
-        100,
-        (s, v) => s.copyWith(danmakuMaxPerSecond: v.round()),
-        divisions: 100,
-        suffix: ' 条',
+      a(
+        'danmaku.maxPerSecond',
+        _slider(
+          '每秒最大数量（0 为不限）',
+          'danmaku-density',
+          s.danmakuMaxPerSecond.toDouble(),
+          0,
+          100,
+          (s, v) => s.copyWith(danmakuMaxPerSecond: v.round()),
+          divisions: 100,
+          suffix: ' 条',
+        ),
       ),
     ];
     final font = <Widget>[
-      _choice('弹幕字体', 'danmaku-font', s.danmakuFont, {
-        DanmakuFontPreference.system: '系统默认',
-        DanmakuFontPreference.harmonyOsSans: 'HarmonyOS Sans',
-        DanmakuFontPreference.douyinSans: '抖音美好体',
-        if (s.danmakuFont == DanmakuFontPreference.installed)
-          DanmakuFontPreference.installed: '系统字体：${s.danmakuSystemFontFamily}',
-      }, (s, v) => s.copyWith(danmakuFont: v)),
-      SystemFontPicker(
-        family: s.danmakuFont == DanmakuFontPreference.installed
-            ? s.danmakuSystemFontFamily
-            : null,
-        onSelected: (family) => _save(
-          (s) => s.copyWith(
-            danmakuFont: DanmakuFontPreference.installed,
-            danmakuSystemFontFamily: family,
+      a(
+        'danmaku.font',
+        _choice('弹幕字体', 'danmaku-font', s.danmakuFont, {
+          DanmakuFontPreference.system: '系统默认',
+          DanmakuFontPreference.harmonyOsSans: 'HarmonyOS Sans',
+          DanmakuFontPreference.douyinSans: '抖音美好体',
+          if (s.danmakuFont == DanmakuFontPreference.installed)
+            DanmakuFontPreference.installed:
+                '系统字体：${s.danmakuSystemFontFamily}',
+        }, (s, v) => s.copyWith(danmakuFont: v)),
+      ),
+      a(
+        'danmaku.systemFont',
+        SystemFontPicker(
+          family: s.danmakuFont == DanmakuFontPreference.installed
+              ? s.danmakuSystemFontFamily
+              : null,
+          onSelected: (family) => _save(
+            (s) => s.copyWith(
+              danmakuFont: DanmakuFontPreference.installed,
+              danmakuSystemFontFamily: family,
+            ),
           ),
         ),
       ),
@@ -291,37 +334,39 @@ final class _DanmakuSettingsControlsState
       const Text('弹幕偏移（秒）'),
       const Text('正数延后，负数提前；直播仅支持延后', style: TextStyle(fontSize: 12)),
       const SizedBox(height: 6),
-      if (tv)
-        TelevisionTextField(
-          key: const ValueKey('danmaku-offset'),
-          controller: _offset,
-          label: '弹幕偏移（秒）',
-          keyboardType: const TextInputType.numberWithOptions(
-            decimal: true,
-            signed: true,
-          ),
-          onChanged: (_) => _setOffset(),
-        )
-      else
-        TextField(
-          key: const ValueKey('danmaku-offset'),
-          controller: _offset,
-          focusNode: _offsetFocus,
-          keyboardType: const TextInputType.numberWithOptions(
-            decimal: true,
-            signed: true,
-          ),
-          onSubmitted: (_) => _setOffset(),
-          decoration: InputDecoration(
-            isDense: true,
-            suffixText: '秒',
-            suffixIcon: IconButton(
-              tooltip: '应用弹幕偏移',
-              onPressed: _setOffset,
-              icon: const Icon(Icons.check),
-            ),
-          ),
-        ),
+      a(
+        'danmaku.offset',
+        tv
+            ? TelevisionTextField(
+                key: const ValueKey('danmaku-offset'),
+                controller: _offset,
+                label: '弹幕偏移（秒）',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                onChanged: (_) => _setOffset(),
+              )
+            : TextField(
+                key: const ValueKey('danmaku-offset'),
+                controller: _offset,
+                focusNode: _offsetFocus,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                onSubmitted: (_) => _setOffset(),
+                decoration: InputDecoration(
+                  isDense: true,
+                  suffixText: '秒',
+                  suffixIcon: IconButton(
+                    tooltip: '应用弹幕偏移',
+                    onPressed: _setOffset,
+                    icon: const Icon(Icons.check),
+                  ),
+                ),
+              ),
+      ),
       Wrap(
         spacing: 8,
         children: [
@@ -341,68 +386,94 @@ final class _DanmakuSettingsControlsState
       ),
     ];
     final style = <Widget>[
-      _toggle('字体加粗', s.danmakuBold, (s, v) => s.copyWith(danmakuBold: v)),
-      _choice('弹幕样式', 'danmaku-style', s.danmakuStyle, const {
-        DanmakuStylePreference.shadow: '阴影',
-        DanmakuStylePreference.stroke: '描边',
-        DanmakuStylePreference.plain: '无效果',
-      }, (s, v) => s.copyWith(danmakuStyle: v)),
+      a(
+        'danmaku.bold',
+        _toggle('字体加粗', s.danmakuBold, (s, v) => s.copyWith(danmakuBold: v)),
+      ),
+      a(
+        'danmaku.style',
+        _choice('弹幕样式', 'danmaku-style', s.danmakuStyle, const {
+          DanmakuStylePreference.shadow: '阴影',
+          DanmakuStylePreference.stroke: '描边',
+          DanmakuStylePreference.plain: '无效果',
+        }, (s, v) => s.copyWith(danmakuStyle: v)),
+      ),
     ];
     final filter = <Widget>[
-      _toggle(
-        '合并重复弹幕',
-        s.danmakuMergeDuplicates,
-        (s, v) => s.copyWith(danmakuMergeDuplicates: v),
+      a(
+        'danmaku.mergeDuplicates',
+        _toggle(
+          '合并重复弹幕',
+          s.danmakuMergeDuplicates,
+          (s, v) => s.copyWith(danmakuMergeDuplicates: v),
+        ),
       ),
-      _slider(
-        '屏蔽等级（0 为不屏蔽，仅点播）',
-        'danmaku-weight',
-        s.danmakuMinimumWeight.toDouble(),
-        0,
-        10,
-        (s, v) => s.copyWith(danmakuMinimumWeight: v.round()),
-        divisions: 10,
-        suffix: ' 级',
+      a(
+        'danmaku.minWeight',
+        _slider(
+          '屏蔽等级（0 为不屏蔽，仅点播）',
+          'danmaku-weight',
+          s.danmakuMinimumWeight.toDouble(),
+          0,
+          10,
+          (s, v) => s.copyWith(danmakuMinimumWeight: v.round()),
+          divisions: 10,
+          suffix: ' 级',
+        ),
       ),
     ];
-    final vip = _toggle(
-      '显示会员彩色弹幕',
-      s.danmakuShowVip,
-      (s, v) => s.copyWith(danmakuShowVip: v),
+    final vip = a(
+      'danmaku.showVip',
+      _toggle(
+        '显示会员彩色弹幕',
+        s.danmakuShowVip,
+        (s, v) => s.copyWith(danmakuShowVip: v),
+      ),
     );
-    final colored = _toggle(
-      '屏蔽彩色弹幕',
-      s.danmakuBlockColored,
-      (s, v) => s.copyWith(danmakuBlockColored: v),
+    final colored = a(
+      'danmaku.blockColored',
+      _toggle(
+        '屏蔽彩色弹幕',
+        s.danmakuBlockColored,
+        (s, v) => s.copyWith(danmakuBlockColored: v),
+      ),
     );
     final fixed = <Widget>[
-      _toggle(
-        '顶部弹幕',
-        s.danmakuTopEnabled,
-        (s, v) => s.copyWith(danmakuTopEnabled: v),
+      a(
+        'danmaku.topEnabled',
+        _toggle(
+          '顶部弹幕',
+          s.danmakuTopEnabled,
+          (s, v) => s.copyWith(danmakuTopEnabled: v),
+        ),
       ),
-      _toggle(
-        '底部弹幕',
-        s.danmakuBottomEnabled,
-        (s, v) => s.copyWith(danmakuBottomEnabled: v),
+      a(
+        'danmaku.bottomEnabled',
+        _toggle(
+          '底部弹幕',
+          s.danmakuBottomEnabled,
+          (s, v) => s.copyWith(danmakuBottomEnabled: v),
+        ),
       ),
     ];
     final keywords = <Widget>[
       const Text('关键词屏蔽（最多 200 项，每项 100 字）'),
-      if (tv)
-        TelevisionTextField(
-          key: const ValueKey('danmaku-blocked-word'),
-          controller: _word,
-          label: '输入要屏蔽的关键词',
-          maxLength: 100,
-        )
-      else
-        TextField(
-          key: const ValueKey('danmaku-blocked-word'),
-          controller: _word,
-          maxLength: 100,
-          decoration: const InputDecoration(hintText: '输入要屏蔽的关键词'),
-        ),
+      a(
+        'danmaku.blockedWords',
+        tv
+            ? TelevisionTextField(
+                key: const ValueKey('danmaku-blocked-word'),
+                controller: _word,
+                label: '输入要屏蔽的关键词',
+                maxLength: 100,
+              )
+            : TextField(
+                key: const ValueKey('danmaku-blocked-word'),
+                controller: _word,
+                maxLength: 100,
+                decoration: const InputDecoration(hintText: '输入要屏蔽的关键词'),
+              ),
+      ),
       TextButton.icon(
         icon: const Icon(Icons.add),
         label: const Text('添加关键词'),
@@ -433,6 +504,7 @@ final class _DanmakuSettingsControlsState
         ],
       ),
     ];
+    // 二改结束
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -7,6 +7,10 @@ import '../../../shared/ui/app_notice.dart';
 import '../../../shared/ui/settings_group.dart';
 import '../../../shared/ui/television_form_field.dart';
 import 'keyword_filter_tile.dart';
+// 二改开始：设置页搜索锚点支持
+import 'settings_search_anchor.dart';
+
+// 二改结束
 
 final class RecommendationSettingsSection extends StatefulWidget {
   const RecommendationSettingsSection({
@@ -40,21 +44,28 @@ final class _RecommendationSettingsSectionState
     }
   }
 
+  // 二改开始：设置页搜索锚点支持
   Widget _toggle(
     String title,
     String subtitle,
     bool value,
     RecommendationSettings Function(RecommendationSettings, bool) change, {
     bool enabled = true,
-  }) => SwitchListTile.adaptive(
-    contentPadding: EdgeInsets.zero,
-    title: Text(title),
-    subtitle: Text(subtitle),
-    value: value,
-    onChanged: enabled
-        ? (value) => _save((current) => change(current, value))
-        : null,
-  );
+    String? searchId,
+  }) {
+    final tile = SwitchListTile.adaptive(
+      contentPadding: EdgeInsets.zero,
+      title: Text(title),
+      subtitle: Text(subtitle),
+      value: value,
+      onChanged: enabled
+          ? (value) => _save((current) => change(current, value))
+          : null,
+    );
+    return searchId == null
+        ? tile
+        : SettingsSearchAnchor(id: searchId, child: tile);
+  }
 
   Widget _threshold(
     String name,
@@ -63,11 +74,12 @@ final class _RecommendationSettingsSectionState
     List<int> values,
     String suffix,
     int maximum,
-    RecommendationSettings Function(RecommendationSettings, int) change,
-  ) {
+    RecommendationSettings Function(RecommendationSettings, int) change, {
+    String? searchId,
+  }) {
     // All valid thresholds are nonnegative, including zero for no limit.
     const custom = -1;
-    return SettingChoice<int>(
+    final choice = SettingChoice<int>(
       key: ValueKey('recommendation-$name'),
       title: title,
       value: value,
@@ -94,8 +106,13 @@ final class _RecommendationSettingsSectionState
         }
       },
     );
+    return searchId == null
+        ? choice
+        : SettingsSearchAnchor(id: searchId, child: choice);
   }
+  // 二改结束
 
+  // 二改开始：设置页搜索锚点支持
   @override
   Widget build(BuildContext context) {
     final s = widget.settings;
@@ -103,55 +120,67 @@ final class _RecommendationSettingsSectionState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SettingsGroup('推荐与精选', [
-          SettingChoice<RecommendationSource>(
-            title: '推荐来源',
-            value: s.source,
-            choices: const {
-              RecommendationSource.web: 'Web 推荐',
-              RecommendationSource.app: 'App 推荐',
-              RecommendationSource.desktop: '桌面端 / PC',
-            },
-            onChanged: (source) =>
-                _save((current) => current.copyWith(source: source)),
+          SettingsSearchAnchor(
+            id: 'recommendation.source',
+            child: SettingChoice<RecommendationSource>(
+              title: '推荐来源',
+              value: s.source,
+              choices: const {
+                RecommendationSource.web: 'Web 推荐',
+                RecommendationSource.app: 'App 推荐',
+                RecommendationSource.desktop: '桌面端 / PC',
+              },
+              onChanged: (source) =>
+                  _save((current) => current.copyWith(source: source)),
+            ),
           ),
-          SettingChoice<int>(
-            key: const ValueKey('recommendation-app-column'),
-            title: 'App 推荐请求列数',
-            value: s.appColumn,
-            choices: {
-              for (final column in appRecommendationColumns) column: '$column',
-            },
-            subtitle: s.source == RecommendationSource.app
-                ? null
-                : '仅 App 推荐可用',
-            onChanged: s.source == RecommendationSource.app
-                ? (column) =>
-                      _save((current) => current.copyWith(appColumn: column))
-                : null,
+          SettingsSearchAnchor(
+            id: 'recommendation.appColumn',
+            child: SettingChoice<int>(
+              key: const ValueKey('recommendation-app-column'),
+              title: 'App 推荐请求列数',
+              value: s.appColumn,
+              choices: {
+                for (final column in appRecommendationColumns)
+                  column: '$column',
+              },
+              subtitle: s.source == RecommendationSource.app
+                  ? null
+                  : '仅 App 推荐可用',
+              onChanged: s.source == RecommendationSource.app
+                  ? (column) =>
+                        _save((current) => current.copyWith(appColumn: column))
+                  : null,
+            ),
           ),
-          SettingChoice<FeaturedSource>(
-            title: '精选视频流来源',
-            value: s.featuredSource,
-            menu: true,
-            choices: const {
-              FeaturedSource.automatic: '跟随平台',
-              FeaturedSource.desktop: '桌面端精选接口',
-              FeaturedSource.mobile: '移动端 Story 接口',
-            },
-            onChanged: (source) =>
-                _save((current) => current.copyWith(featuredSource: source)),
+          SettingsSearchAnchor(
+            id: 'recommendation.featuredSource',
+            child: SettingChoice<FeaturedSource>(
+              title: '精选视频流来源',
+              value: s.featuredSource,
+              menu: true,
+              choices: const {
+                FeaturedSource.automatic: '跟随平台',
+                FeaturedSource.desktop: '桌面端精选接口',
+                FeaturedSource.mobile: '移动端 Story 接口',
+              },
+              onChanged: (source) =>
+                  _save((current) => current.copyWith(featuredSource: source)),
+            ),
           ),
           _toggle(
             '首页 Story 卡进入上下滑模式',
             '在 Android 和 iOS 上，关闭后点击首页 Story 卡会打开普通视频详情。',
             s.openStoryCardsInFeed,
             (current, value) => current.copyWith(openStoryCardsInFeed: value),
+            searchId: 'recommendation.openStoryCardsInFeed',
           ),
           _toggle(
             '上报推荐卡片曝光和点击',
             '向哔哩哔哩发送首页推荐中实际看到和点击的卡片，用于推荐反馈。',
             s.reportInteractions,
             (current, value) => current.copyWith(reportInteractions: value),
+            searchId: 'recommendation.reportInteractions',
           ),
         ]),
         SettingsGroup('使用游客身份获取推荐', [
@@ -160,24 +189,28 @@ final class _RecommendationSettingsSectionState
             '适用于 Web、App 和桌面端推荐。开启后，已启用的卡片曝光和点击上报也使用游客身份。',
             s.homeAsGuest,
             (current, value) => current.copyWith(homeAsGuest: value),
+            searchId: 'recommendation.homeAsGuest',
           ),
           _toggle(
             '综合热门',
             '仅用于综合热门。每周必看、入站必刷和排行榜仍使用当前身份。',
             s.popularAsGuest,
             (current, value) => current.copyWith(popularAsGuest: value),
+            searchId: 'recommendation.popularAsGuest',
           ),
           _toggle(
             '精选与上下滑',
             '适用于桌面端精选和移动端 Story。播放和互动仍使用当前账号。',
             s.featuredAsGuest,
             (current, value) => current.copyWith(featuredAsGuest: value),
+            searchId: 'recommendation.featuredAsGuest',
           ),
           _toggle(
             '直播推荐',
             '仅影响推荐直播，不影响直播分区、我的关注和观看记录。',
             s.liveAsGuest,
             (current, value) => current.copyWith(liveAsGuest: value),
+            searchId: 'recommendation.liveAsGuest',
           ),
         ]),
         SettingsGroup('刷新', [
@@ -186,6 +219,7 @@ final class _RecommendationSettingsSectionState
             '刷新后新内容在前，保留最多 200 条上次内容。',
             s.keepPrevious,
             (current, value) => current.copyWith(keepPrevious: value),
+            searchId: 'recommendation.keepPrevious',
           ),
           _toggle(
             '显示上次看到位置提示',
@@ -193,6 +227,7 @@ final class _RecommendationSettingsSectionState
             s.showPreviousMarker,
             (current, value) => current.copyWith(showPreviousMarker: value),
             enabled: s.keepPrevious,
+            searchId: 'recommendation.showPreviousMarker',
           ),
         ]),
         SettingsGroup('内容过滤', [
@@ -204,18 +239,21 @@ final class _RecommendationSettingsSectionState
             '%',
             RecommendationSettings.maximumLikeRatio,
             (current, value) => current.copyWith(minimumLikeRatio: value),
+            searchId: 'recommendation.minLikeRatio',
           ),
           const Text(
             '用于推荐、热门、排行、分区及启用过滤的相关视频；未提供点赞数或播放量时不按点赞率过滤。',
             style: TextStyle(fontSize: 12),
           ),
           KeywordFilterTile(
+            searchAnchorId: 'recommendation.titleKeywords',
             label: '标题关键词',
             words: s.titleKeywords,
             onChanged: (words) =>
                 _save((current) => current.copyWith(titleKeywords: words)),
           ),
           KeywordFilterTile(
+            searchAnchorId: 'recommendation.uploaderKeywords',
             label: 'UP 主名称关键词',
             words: s.uploaderKeywords,
             onChanged: (words) =>
@@ -224,6 +262,7 @@ final class _RecommendationSettingsSectionState
             emptyText: '黑名单为空。UP 主名称包含任一关键词时隐藏视频。',
           ),
           KeywordFilterTile(
+            searchAnchorId: 'recommendation.categoryKeywords',
             label: '分区关键词',
             words: s.categoryKeywords,
             onChanged: (words) =>
@@ -238,6 +277,7 @@ final class _RecommendationSettingsSectionState
             ' 秒',
             RecommendationSettings.maximumDurationSeconds,
             (current, value) => current.copyWith(minimumDurationSeconds: value),
+            searchId: 'recommendation.minDuration',
           ),
           const Text(
             '仅用于推荐及启用过滤的相关视频；未知时长不参与过滤。',
@@ -251,18 +291,21 @@ final class _RecommendationSettingsSectionState
             '',
             RecommendationSettings.maximumPlayCount,
             (current, value) => current.copyWith(minimumPlayCount: value),
+            searchId: 'recommendation.minPlayCount',
           ),
           _toggle(
             '已关注 UP 豁免推荐过滤',
             '首页推荐明确标注已关注的 UP 主时，保留其视频；其他列表仍按规则过滤。',
             s.exemptFollowed,
             (current, value) => current.copyWith(exemptFollowed: value),
+            searchId: 'recommendation.exemptFollowed',
           ),
           _toggle(
             '过滤器也应用于详情页相关视频',
             '只影响相关视频列表；搜索、动态、历史、收藏和下载保留原内容。',
             s.filterRelated,
             (current, value) => current.copyWith(filterRelated: value),
+            searchId: 'recommendation.filterRelated',
           ),
           const Text(
             '修改过滤条件立即筛选已加载的视频，无需重新获取。关键词按普通文本匹配，忽略大小写。',
@@ -279,6 +322,7 @@ final class _RecommendationSettingsSectionState
       ],
     );
   }
+  // 二改结束
 }
 
 final class _NumberDialog extends StatefulWidget {

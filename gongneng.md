@@ -272,3 +272,39 @@
 - `assets/branding/README.md`
 - `assets/README.md`
 - `gongneng.md`（本记录）
+
+## 2026-12-31：新增设置页搜索（Android 端）
+
+### 修改内容
+
+- 在设置页顶部标题栏下方新增设置搜索框，仅 Android 端生效：宽屏（`bounds.maxWidth >= 760 * scale`）常驻；手机窄屏仅在设置目录页（index）显示，进入分类子页后隐藏；Android TV（`TelevisionScope.active`）不显示。
+- 新增独立搜索索引与匹配逻辑 `settings_search_index.dart`，覆盖全部设置分类下的具体设置项（含推荐、弹幕、快捷键、网络清晰度、外置组件等），按标题、分组名、分类名与别名关键词实时匹配，中文子串匹配并忽略大小写，多关键词按空格分词全部匹配，标题命中优先排序。
+- 输入关键词时展示结果列表，每条显示设置项标题及「分类 · 分组」提示；无结果时显示「未找到相关设置」。点击结果后清空并收起搜索，切换至对应分类，滚动定位到目标设置项并短暂高亮约 1.8 秒。
+- 新增 `settings_search_anchor.dart` 提供 `SettingsSearchScope` 与 `SettingsSearchAnchor`，为设置项绑定稳定 `GlobalKey` 并渲染高亮动画；未处于设置页作用域（如播放器内设置弹窗）时直接透传子组件。
+- 条件显示或折叠的设置项被搜索命中但当前未渲染时，兜底定位到索引声明的稳定父项并高亮，同时提示「当前条件下未显示」；无父项时定位到分类顶部并提示。
+
+### 验证记录（2026-12-31）
+
+- `flutter analyze lib/features/settings lib/shared/ui test/features/settings` 通过（无问题）。
+- `flutter test test/features/settings/settings_search_test.dart` 通过：覆盖搜索框显示条件（窄屏目录页/子页、宽屏常驻、TV 隐藏）、关键词匹配与无结果提示、点击结果切换分类/滚动定位/高亮与消退、条件项兜底定位提示。
+- 定向回归 `flutter test test/features/settings` 全部 540 项通过（含 `settings_screen_test.dart`、`television_settings_test.dart`、`app_update_test.dart`、`content_filter_settings_test.dart`、`recommendation_settings_test.dart` 与新增搜索测试）；原有用例中的弹窗输入查找限定到 `AlertDialog` 内，避免与新增搜索框冲突。真机 Android 交互与输入法表现尚未验证。
+
+### 改动文件
+
+- `lib/features/settings/presentation/settings_search_index.dart`（新增）
+- `lib/features/settings/presentation/settings_search_anchor.dart`（新增）
+- `lib/features/settings/presentation/settings_screen.dart`
+- `lib/features/settings/presentation/recommendation_settings_section.dart`
+- `lib/features/settings/presentation/shortcut_settings_section.dart`
+- `lib/features/settings/presentation/keyword_filter_tile.dart`
+- `lib/features/settings/presentation/update_download_panel.dart`
+- `lib/shared/ui/danmaku_settings_controls.dart`
+- `lib/shared/ui/network_quality_settings.dart`
+- `lib/shared/ui/mobile_mini_player_settings.dart`
+- `lib/shared/ui/player_controls_mode_setting.dart`
+- `lib/shared/ui/playback_rate_options_setting.dart`
+- `test/features/settings/settings_search_test.dart`（新增）
+- `test/features/settings/app_update_test.dart`
+- `test/features/settings/content_filter_settings_test.dart`
+- `test/features/settings/recommendation_settings_test.dart`
+- `gongneng.md`（本记录）

@@ -15,6 +15,10 @@ import '../../../shared/ui/settings_group.dart';
 import '../../../shared/ui/television_step_slider.dart';
 import '../../../shared/ui/television_text_field.dart';
 import '../domain/shortcut_settings.dart';
+// 二改开始：设置页搜索锚点支持
+import 'settings_search_anchor.dart';
+
+// 二改结束
 
 class ShortcutSettingsSection extends StatelessWidget {
   const ShortcutSettingsSection({
@@ -99,71 +103,90 @@ class ShortcutSettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sections = grouped && !TelevisionScope.active(context);
+    // 二改开始：设置页搜索锚点支持
     final switches = <Widget>[
       if (TelevisionScope.active(context))
         const Text('遥控器方向键移动，确认键选择，返回键退出。关闭快捷键或录制组合键时，基本导航键仍可使用。'),
-      SwitchListTile.adaptive(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('启用快捷键'),
-        subtitle: const Text(
-          '快捷键在应用窗口内生效。输入时保留编辑；明确绑定的标签切换组合键、侧键或 Ctrl / Command 关闭组合仍可操作标签。弹窗隔离底层；图片操作不受总开关影响。',
+      SettingsSearchAnchor(
+        id: 'shortcuts.enabled',
+        child: SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('启用快捷键'),
+          subtitle: const Text(
+            '快捷键在应用窗口内生效。输入时保留编辑；明确绑定的标签切换组合键、侧键或 Ctrl / Command 关闭组合仍可操作标签。弹窗隔离底层；图片操作不受总开关影响。',
+          ),
+          value: settings.enabled,
+          onChanged: (value) => _save(context, settings.withEnabled(value)),
         ),
-        value: settings.enabled,
-        onChanged: (value) => _save(context, settings.withEnabled(value)),
       ),
       for (final issue in settings.issues) Text(issue),
-      const _ShortcutDiagnostics(),
+      const SettingsSearchAnchor(
+        id: 'shortcuts.diagnostics',
+        child: _ShortcutDiagnostics(),
+      ),
     ];
     final parameters = <Widget>[
-      _ShortcutSlider(
-        label: '前进 / 后退步长（秒）',
-        value: settings.seekSeconds.toDouble(),
-        min: 1,
-        max: 90,
-        divisions: 89,
-        save: (value) =>
-            _save(context, settings.withPlayback(seekSeconds: value.round())),
-      ),
-      _ShortcutSlider(
-        label: '长按触发延迟（毫秒）',
-        value: settings.holdDelayMs.toDouble(),
-        min: 200,
-        max: 1500,
-        divisions: 26,
-        save: (value) =>
-            _save(context, settings.withPlayback(holdDelayMs: value.round())),
-      ),
-      if (sections)
-        SettingChoice<double>(
-          title: '长按临时倍速',
-          subtitle: '触摸长按视频画面或长按快进键，松开恢复原倍速。',
-          menu: true,
-          value: settings.holdRate,
-          choices: {
-            for (final rate in PlaybackRates.values.where((rate) => rate > 1))
-              rate: '${rate}x',
-          },
-          onChanged: (rate) =>
-              _save(context, settings.withPlayback(holdRate: rate)),
-        )
-      else
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('长按临时倍速'),
-          subtitle: const Text('触摸长按视频画面或长按快进键，松开恢复原倍速。'),
-          trailing: DropdownButton<double>(
-            value: settings.holdRate,
-            items: [
-              for (final rate in PlaybackRates.values.where((rate) => rate > 1))
-                DropdownMenuItem(value: rate, child: Text('${rate}x')),
-            ],
-            onChanged: (rate) {
-              if (rate != null) {
-                _save(context, settings.withPlayback(holdRate: rate));
-              }
-            },
-          ),
+      SettingsSearchAnchor(
+        id: 'shortcuts.seekSeconds',
+        child: _ShortcutSlider(
+          label: '前进 / 后退步长（秒）',
+          value: settings.seekSeconds.toDouble(),
+          min: 1,
+          max: 90,
+          divisions: 89,
+          save: (value) =>
+              _save(context, settings.withPlayback(seekSeconds: value.round())),
         ),
+      ),
+      SettingsSearchAnchor(
+        id: 'shortcuts.holdDelayMs',
+        child: _ShortcutSlider(
+          label: '长按触发延迟（毫秒）',
+          value: settings.holdDelayMs.toDouble(),
+          min: 200,
+          max: 1500,
+          divisions: 26,
+          save: (value) =>
+              _save(context, settings.withPlayback(holdDelayMs: value.round())),
+        ),
+      ),
+      SettingsSearchAnchor(
+        id: 'shortcuts.holdRate',
+        child: sections
+            ? SettingChoice<double>(
+                title: '长按临时倍速',
+                subtitle: '触摸长按视频画面或长按快进键，松开恢复原倍速。',
+                menu: true,
+                value: settings.holdRate,
+                choices: {
+                  for (final rate in PlaybackRates.values.where(
+                    (rate) => rate > 1,
+                  ))
+                    rate: '${rate}x',
+                },
+                onChanged: (rate) =>
+                    _save(context, settings.withPlayback(holdRate: rate)),
+              )
+            : ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('长按临时倍速'),
+                subtitle: const Text('触摸长按视频画面或长按快进键，松开恢复原倍速。'),
+                trailing: DropdownButton<double>(
+                  value: settings.holdRate,
+                  items: [
+                    for (final rate in PlaybackRates.values.where(
+                      (rate) => rate > 1,
+                    ))
+                      DropdownMenuItem(value: rate, child: Text('${rate}x')),
+                  ],
+                  onChanged: (rate) {
+                    if (rate != null) {
+                      _save(context, settings.withPlayback(holdRate: rate));
+                    }
+                  },
+                ),
+              ),
+      ),
     ];
     final reset = Align(
       alignment: Alignment.centerLeft,
@@ -183,21 +206,27 @@ class ShortcutSettingsSection extends StatelessWidget {
       (action) =>
           settings.supportsAction(action) && !_pageActions.contains(action),
     );
-    Widget bindings(String title, Iterable<ShortcutAction> actions) =>
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          shape: const Border(),
-          collapsedShape: const Border(),
-          title: Text(title),
-          children: [for (final action in actions) _binding(context, action)],
-        );
+    Widget bindings(
+      String id,
+      String title,
+      Iterable<ShortcutAction> actions,
+    ) => SettingsSearchAnchor(
+      id: id,
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        shape: const Border(),
+        collapsedShape: const Border(),
+        title: Text(title),
+        children: [for (final action in actions) _binding(context, action)],
+      ),
+    );
     if (sections) {
       return Column(
         children: [
           SettingsGroup('快捷键', [
             ...switches,
-            bindings('标签页与页面', pageActions),
-            bindings('播放控制', playerActions),
+            bindings('shortcuts.pageActions', '标签页与页面', pageActions),
+            bindings('shortcuts.playerActions', '播放控制', playerActions),
             reset,
           ]),
           SettingsGroup('快进与长按', parameters),
@@ -206,10 +235,16 @@ class ShortcutSettingsSection extends StatelessWidget {
     }
     final controls = <Widget>[
       ...switches,
-      const ListTile(contentPadding: EdgeInsets.zero, title: Text('标签页与页面')),
+      const SettingsSearchAnchor(
+        id: 'shortcuts.pageActions',
+        child: ListTile(contentPadding: EdgeInsets.zero, title: Text('标签页与页面')),
+      ),
       for (final action in _pageActions.where(settings.supportsAction))
         _binding(context, action),
-      const ListTile(contentPadding: EdgeInsets.zero, title: Text('播放控制')),
+      const SettingsSearchAnchor(
+        id: 'shortcuts.playerActions',
+        child: ListTile(contentPadding: EdgeInsets.zero, title: Text('播放控制')),
+      ),
       ...parameters,
       for (final action in playerActions) _binding(context, action),
       reset,
@@ -217,6 +252,7 @@ class ShortcutSettingsSection extends StatelessWidget {
     return grouped
         ? SettingsGroup('快捷键', controls)
         : Column(children: controls);
+    // 二改结束
   }
 }
 

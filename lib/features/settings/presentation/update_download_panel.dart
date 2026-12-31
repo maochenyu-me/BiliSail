@@ -6,6 +6,10 @@ import '../../../shared/ui/app_notice.dart';
 import '../application/settings_controller.dart';
 import '../application/update_download_controller.dart';
 import '../domain/app_update.dart';
+// 二改开始：设置页搜索锚点支持
+import 'settings_search_anchor.dart';
+
+// 二改结束
 
 class UpdateDownloadPanel extends ConsumerWidget {
   const UpdateDownloadPanel({super.key, this.release});
@@ -28,32 +32,37 @@ class UpdateDownloadPanel extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // 二改开始：设置页搜索锚点支持
         if (!ready)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('更新下载源'),
-            subtitle: Text(
-              source.isEmpty ? 'GitHub 直连' : source,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+          SettingsSearchAnchor(
+            id: 'about.updateMirror',
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('更新下载源'),
+              subtitle: Text(
+                source.isEmpty ? 'GitHub 直连' : source,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              trailing: const Icon(Icons.expand_more),
+              enabled: !busy && settings != null,
+              onTap: () async {
+                final next = await showAppDialog<String>(
+                  context: context,
+                  builder: (_) => _SourceDialog(source: source),
+                );
+                if (next == null || next == source || !context.mounted) return;
+                try {
+                  await ref
+                      .read(settingsControllerProvider.notifier)
+                      .setUpdateMirror(next);
+                } catch (_) {
+                  if (context.mounted) showAppNotice(context, '更新下载源保存失败');
+                }
+              },
             ),
-            trailing: const Icon(Icons.expand_more),
-            enabled: !busy && settings != null,
-            onTap: () async {
-              final next = await showAppDialog<String>(
-                context: context,
-                builder: (_) => _SourceDialog(source: source),
-              );
-              if (next == null || next == source || !context.mounted) return;
-              try {
-                await ref
-                    .read(settingsControllerProvider.notifier)
-                    .setUpdateMirror(next);
-              } catch (_) {
-                if (context.mounted) showAppNotice(context, '更新下载源保存失败');
-              }
-            },
           ),
+        // 二改结束
         if (current != null) ...[
           if (release == null) Text('版本 ${current.version.label}'),
           if (current.metadataMirror.isNotEmpty)

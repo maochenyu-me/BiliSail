@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../domain/keyword_index.dart';
 import '../../../shared/ui/app_dialog.dart';
 import '../../../shared/ui/television_form_field.dart';
+// 二改开始：设置页搜索锚点支持
+import 'settings_search_anchor.dart';
+
+// 二改结束
 
 final class KeywordFilterTile extends StatelessWidget {
   const KeywordFilterTile({
@@ -12,6 +16,9 @@ final class KeywordFilterTile extends StatelessWidget {
     required this.onChanged,
     this.maximum = KeywordIndex.maximumKeywords,
     this.emptyText = '未设置',
+    // 二改开始：设置页搜索锚点支持
+    this.searchAnchorId,
+    // 二改结束
   });
 
   static const _keywordPreviewCount = 3;
@@ -19,30 +26,40 @@ final class KeywordFilterTile extends StatelessWidget {
   final List<String> words;
   final int maximum;
   final ValueChanged<List<String>> onChanged;
+  // 二改开始：设置页搜索锚点支持
+  final String? searchAnchorId;
+  // 二改结束
 
+  // 二改开始：设置页搜索锚点支持
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    title: Text('$label过滤'),
-    subtitle: words.isEmpty
-        ? Text(emptyText)
-        : Text(
-            '共 ${words.length} 个 · ${words.take(_keywordPreviewCount).join('、')}'
-            '${words.length > _keywordPreviewCount ? '…' : ''}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-    trailing: const Icon(Icons.chevron_right),
-    onTap: () async {
-      final result = await showAppDialog<List<String>>(
-        context: context,
-        builder: (_) =>
-            _KeywordDialog(label: label, words: words, maximum: maximum),
-      );
-      if (!context.mounted || result == null) return;
-      onChanged(result);
-    },
-  );
+  Widget build(BuildContext context) {
+    final tile = ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text('$label过滤'),
+      subtitle: words.isEmpty
+          ? Text(emptyText)
+          : Text(
+              '共 ${words.length} 个 · ${words.take(_keywordPreviewCount).join('、')}'
+              '${words.length > _keywordPreviewCount ? '…' : ''}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () async {
+        final result = await showAppDialog<List<String>>(
+          context: context,
+          builder: (_) =>
+              _KeywordDialog(label: label, words: words, maximum: maximum),
+        );
+        if (!context.mounted || result == null) return;
+        onChanged(result);
+      },
+    );
+    return searchAnchorId == null
+        ? tile
+        : SettingsSearchAnchor(id: searchAnchorId!, child: tile);
+  }
+  // 二改结束
 }
 
 final class _KeywordDialog extends StatefulWidget {

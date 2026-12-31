@@ -149,12 +149,23 @@ void main() {
       await tester.tap(find.text('更新下载源').last);
       await tester.pumpAndSettle();
       expect(find.textContaining('镜像需支持 GitHub API'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), 'http://invalid.example');
+      // 二改开始：设置页搜索框也含 TextField，限定到弹窗内
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        'http://invalid.example',
+      );
+      // 二改结束
       await tester.tap(find.text('使用自定义镜像'));
       await tester.pumpAndSettle();
       expect(find.textContaining('请输入有效'), findsOneWidget);
       await tester.enterText(
-        find.byType(TextField),
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
         'https://proxy.example/base',
       );
       await tester.tap(find.text('使用自定义镜像'));

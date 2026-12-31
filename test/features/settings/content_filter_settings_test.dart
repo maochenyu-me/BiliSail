@@ -87,7 +87,15 @@ void main() {
 
       Future<void> edit(String label, String text) async {
         await tap(label);
-        await tester.enterText(find.byType(EditableText), text);
+        // 二改开始：设置页搜索框也含 EditableText，限定到弹窗内
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(EditableText),
+          ),
+          text,
+        );
+        // 二改结束
         await tester.tap(find.widgetWithText(FilledButton, '保存'));
         await tester.pumpAndSettle();
       }
