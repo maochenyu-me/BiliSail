@@ -25,7 +25,9 @@ function releaseDownloads(release) {
     throw new Error('Expected a published stable release with an x.y.z+N version.');
   }
   const tag = encodeURIComponent(release.tag_name);
-  const base = 'https://github.com/CKopoer/BiliSail/releases';
+  // 二改开始：fork 仓库改为 maochenyu-me/BiliSail，校验本仓库的 Release 与附件链接
+  const base = 'https://github.com/maochenyu-me/BiliSail/releases';
+  // 二改结束
   if (release.html_url !== `${base}/tag/${tag}`) {
     throw new Error('Invalid GitHub release URL.');
   }

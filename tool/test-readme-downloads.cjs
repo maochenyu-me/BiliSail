@@ -18,7 +18,9 @@ const readme = [
 
 function makeRelease(version = '1.2.3+1', selected = suffixes) {
   const tag = `v${version}`;
-  const base = 'https://github.com/CKopoer/BiliSail/releases';
+  // 二改开始：fork 仓库改为 maochenyu-me/BiliSail
+  const base = 'https://github.com/maochenyu-me/BiliSail/releases';
+  // 二改结束
   return {
     tag_name: tag, html_url: `${base}/tag/${encodeURIComponent(tag)}`, draft: false, prerelease: false,
     assets: selected.map((suffix) => {
@@ -107,7 +109,9 @@ function makeClient({ current = readme, conflict = false, failure = null } = {})
   let writes = [];
   let reads = 0;
   const client = {
-    context: { repo: { owner: 'CKopoer', repo: 'BiliSail' }, payload: { repository: { default_branch: 'master' } } },
+    // 二改开始：fork 仓库改为 maochenyu-me/BiliSail
+    context: { repo: { owner: 'maochenyu-me', repo: 'BiliSail' }, payload: { repository: { default_branch: 'master' } } },
+    // 二改结束
     core: { info() {} },
     github: { rest: { repos: {
       async getLatestRelease() { return { data: makeRelease() }; },

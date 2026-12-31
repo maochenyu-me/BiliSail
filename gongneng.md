@@ -367,3 +367,23 @@
 
 - `pubspec.yaml`
 - `gongneng.md`（本记录）
+
+## 2026-12-31：修复 README 下载表更新工作流仓库地址仍指向上游
+
+### 问题修复
+
+- 发布 v0.0.1+2 后用 `gh release edit` 编辑 Release 说明，触发「Update README downloads」工作流失败：`tool/update-readme-downloads.cjs` 的 `releaseDownloads` 把仓库地址写死为上游 `https://github.com/CKopoer/BiliSail/releases`，fork 仓库 `maochenyu-me/BiliSail` 的 Release 链接校验不通过，报 `Invalid GitHub release URL.`（此前 Release 由 GITHUB_TOKEN 创建不触发 `release` 事件，所以 fork 后未暴露）。
+- `tool/update-readme-downloads.cjs` 校验基准改为 `https://github.com/maochenyu-me/BiliSail/releases`；`tool/test-readme-downloads.cjs` 的模拟 Release/客户端上下文同步改为 fork 仓库。
+- 用真实 `v0.0.1+2` Release 数据本地预演：更新后 README 下载表为 `v0.0.1+2`，Android arm64 指向本仓库 APK，其余平台显示「暂未提供」。
+
+### 验证记录（2026-12-31）
+
+- `node --test tool/test-readme-downloads.cjs`：12 项通过。
+- `git diff --check` 通过。
+- 未改动 `pages.yml`/`build-pages.cjs` 等其他上游站点的仓库判断。
+
+### 改动文件
+
+- `tool/update-readme-downloads.cjs`
+- `tool/test-readme-downloads.cjs`
+- `gongneng.md`（本记录）
