@@ -247,3 +247,28 @@
 - `assets/branding/README.md`
 - `assets/README.md`
 - `gongneng.md`（本记录）
+
+## 2026-12-31：修复 Android 默认图标黑色方块（放弃透明自适应背景，改用透明传统 PNG）
+
+### 修复内容
+
+- 用户安装上一提交后反馈 Android 桌面默认图标仍显示黑色方块。根因：Android 自适应图标（API 26+）要求背景层必须为不透明颜色，`@android:color/transparent` 会被系统按黑色绘制；因此透明背景的自适应图标路线不可行。
+- 删除默认 `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`，使 `@mipmap/ic_launcher`（应用图标与 `LauncherDefault` 别名）在 API 26+ 回退到已有的透明传统五密度 `mipmap-*/ic_launcher.png`（四角 alpha=0）。备选粉红小电视的 `mipmap-anydpi-v26/ic_launcher_bilibili.xml`（白底 + 56 dp 前景）保持不变。
+- 保留 `drawable-xxxhdpi/ic_launcher_foreground.png` 生成以兼容旧资源引用，但默认桌面不再使用；`AppIconHandler.kt` 的 Recents 图标在 API 26–27 使用 `getDrawable` 后绘制位图，默认位图 PNG 与备选自适应 XML 均可正常转换为 `BitmapDrawable`/`AdaptiveIconDrawable`，无空指针风险，仅补充注释说明。
+- 更新 `tool/check_app_icons.py`：默认图标断言 `mipmap-anydpi-v26/ic_launcher.xml` 不存在，继续核对五密度 PNG 与透明原图缩放逐像素一致；备选仍解析并断言白底自适应 XML 与前景引用，前景安全圆/可见宽度检查保持。
+- 更新 `assets/branding/README.md`、`assets/README.md` 说明透明自适应背景被系统渲染为黑色、删除默认自适应 XML 及改用透明传统 PNG 的原因。
+
+### 验证记录（2026-12-31）
+
+- `uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/check_app_icons.py` 通过：79 项资源检查（默认无自适应 XML、五密度 PNG 透明、备选自适应白底与安全圆、iOS/macOS/Windows/Linux 尺寸均通过）。
+- `git diff --check` 通过；未改动图稿与 `bilibili_pink` 备选，未合并 `master`。
+- 尚未重新安装验证 Android 真机桌面图标；依赖 GitHub Actions 构建后真机测试。
+
+### 改动文件
+
+- `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`（删除）
+- `android/app/src/main/kotlin/dev/bilisail/bilisail/AppIconHandler.kt`
+- `tool/check_app_icons.py`
+- `assets/branding/README.md`
+- `assets/README.md`
+- `gongneng.md`（本记录）

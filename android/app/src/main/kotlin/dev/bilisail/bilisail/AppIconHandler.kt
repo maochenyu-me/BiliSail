@@ -85,8 +85,9 @@ class AppIconHandler(private val activity: Activity, messenger: BinaryMessenger)
         Build.VERSION.SDK_INT >= 33 -> TaskDescription.Builder().setLabel(label).setIcon(iconRes).build()
         Build.VERSION.SDK_INT >= 28 -> TaskDescription(label, iconRes)
         else -> {
-            // API 26–27 load the adaptive XML but still require a bitmap for Recents.
+            // 二改开始：API 26–27 需要位图缩略图；默认图标现为传统位图，备选仍为自适应图标，均可用 drawable 绘制
             val drawable = requireNotNull(activity.getDrawable(iconRes))
+            // 二改结束
             val size = activity.resources.getDimensionPixelSize(android.R.dimen.app_icon_size)
             val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             drawable.setBounds(0, 0, size, size)
