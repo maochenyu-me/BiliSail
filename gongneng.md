@@ -71,3 +71,25 @@
 - `test/features/auth/official_app_login_test.dart`（新增）
 - `test/features/auth/account_dialog_test.dart`
 - `gongneng.md`（本记录）
+
+## 2026-12-31：自动 CI 只构建 Android arm64，避开上游 macOS / iOS runner 抢占失败
+
+### 修改内容
+
+- `master` push / PR 自动触发的上游 `ci.yml` 不再构建 Windows / macOS / iOS / Linux，只保留 lint、4 个根测试分片、包测试、原生 mux 回归和 Android 构建。原因：上游全平台矩阵里的 `Build macos-x64`、`Build ios-arm64`、`Build macos-arm64` 在托管 runner 上反复报 `The job was not acquired by Runner of type hosted even after multiple attempts`（如 run `52889472167`：其余任务全部通过，只有这三个 Apple 任务被取消），整条 CI 因此长期飘红。
+- 自动触发（push / pull_request）的 Android 构建只保留 arm64-v8a，不再构建 armv7。
+- 手动 `workflow_dispatch` 与 `release.yml` 的 `workflow_call` 复用调用保持原有平台开关和 ABI（armv7 仍可选），不做限制。
+- 实现：`.github/workflows/ci.yml` 的 `prepare` 步骤给 `ENABLE_WINDOWS / ENABLE_MACOS / ENABLE_IOS / ENABLE_LINUX` 加 `github.event_name != 'push' && github.event_name != 'pull_request'` 条件，并新增 `FORK_ARM64_ONLY`（push / pull_request 为 true）传给 `tool/ci-build-plan.ps1`；该脚本在 `FORK_ARM64_ONLY=true` 时跳过 `android-armv7` 目标，`android-arm64` 仍为 Gradle 缓存写入者。
+
+### 验证记录（2026-12-31）
+
+- `pwsh tool/test-ci-build-plan.ps1`：317 项通过（原 314 项 + 新增 3 项：fork 自动模式只出 `android-arm64` 且保留 Gradle 缓存写入者、其余平台不受影响、自动模式下 `["android-armv7"]` 子集被拒绝）。
+- `.github/workflows/ci.yml` YAML 解析通过。
+- 未在本地跑整套 Flutter 检查；尚未推送，远端 CI 新矩阵待推送后验证。
+
+### 改动文件
+
+- `.github/workflows/ci.yml`
+- `tool/ci-build-plan.ps1`
+- `tool/test-ci-build-plan.ps1`
+- `gongneng.md`（本记录）

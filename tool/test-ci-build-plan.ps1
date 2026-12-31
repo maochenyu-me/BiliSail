@@ -1,7 +1,9 @@
 $ErrorActionPreference = 'Stop'
 $checks = 0
 $outputFile = [System.IO.Path]::GetTempFileName()
-$names = @('GITHUB_OUTPUT', 'REQUESTED_VERSION', 'ENABLE_ANDROID', 'ENABLE_WINDOWS', 'ENABLE_MACOS', 'ENABLE_IOS', 'ENABLE_LINUX', 'BUILD_TARGETS')
+# 二改开始：补 FORK_ARM64_ONLY，测试结束后一并还原
+$names = @('GITHUB_OUTPUT', 'REQUESTED_VERSION', 'ENABLE_ANDROID', 'ENABLE_WINDOWS', 'ENABLE_MACOS', 'ENABLE_IOS', 'ENABLE_LINUX', 'BUILD_TARGETS', 'FORK_ARM64_ONLY')
+# 二改结束
 $previous = @{}
 foreach ($name in $names) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
 
@@ -30,6 +32,9 @@ function Assert-Rejected([string]$Version, [int]$Mask, [string]$BuildTargets = '
 
 try {
   $env:GITHUB_OUTPUT = $outputFile
+  # 二改开始：默认未设置 FORK_ARM64_ONLY，保持上游全矩阵行为
+  [Environment]::SetEnvironmentVariable('FORK_ARM64_ONLY', $null)
+  # 二改结束
   Assert-Rejected '1.2.5+0' 0
   for ($mask = 1; $mask -lt 32; $mask++) {
     $plan = Invoke-Plan '1.2.5+0' $mask
@@ -106,6 +111,20 @@ try {
   $iosOnly = ((Invoke-Plan '1.2.5+0' 31 '["ios-arm64"]').matrix | ConvertFrom-Json).include[0]
   if (!$iosOnly.cache_writer -or !$iosOnly.cache_sdk) { throw 'iOS-only builds must own their ARM64 caches.' }
   $checks += 3
+  # 二改开始：FORK_ARM64_ONLY=true（fork 自动触发的 push / PR）只保留 android-arm64，且仍拥有 Gradle 缓存写入者
+  $env:FORK_ARM64_ONLY = 'true'
+  $forkAndroid = ((Invoke-Plan '1.2.5+0' 1).matrix | ConvertFrom-Json).include
+  if (($forkAndroid.target -join ',') -cne 'android-arm64' -or !$forkAndroid.gradle_writer) {
+    throw 'Fork automatic runs must build only android-arm64 and keep its Gradle cache writer.'
+  }
+  $forkAll = ((Invoke-Plan '1.2.5+0' 31).matrix | ConvertFrom-Json).include
+  if (($forkAll.target -join ',') -cne 'android-arm64,windows-x64,windows-arm64,macos-arm64,macos-x64,ios-arm64,linux-x64') {
+    throw 'Fork arm64-only mode must keep every other selected platform.'
+  }
+  Assert-Rejected '1.2.5+0' 1 '["android-armv7"]'
+  [Environment]::SetEnvironmentVariable('FORK_ARM64_ONLY', $null)
+  $checks += 2
+  # 二改结束
 } finally {
   foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $previous[$name]) }
   Remove-Item -LiteralPath $outputFile

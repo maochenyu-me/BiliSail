@@ -141,10 +141,13 @@ jobs:
           BUILD_TARGETS: ${{ inputs.build_targets }}
           # Push/PR has no inputs; a reusable caller can explicitly pass false.
           ENABLE_ANDROID: ${{ !contains(toJSON(inputs), '"enable_android"') || inputs.enable_android }}
-          ENABLE_WINDOWS: ${{ !contains(toJSON(inputs), '"enable_windows"') || inputs.enable_windows }}
-          ENABLE_MACOS: ${{ !contains(toJSON(inputs), '"enable_macos"') || inputs.enable_macos }}
-          ENABLE_IOS: ${{ !contains(toJSON(inputs), '"enable_ios"') || inputs.enable_ios }}
-          ENABLE_LINUX: ${{ !contains(toJSON(inputs), '"enable_linux"') || inputs.enable_linux }}
+          # 二改开始：fork 自动触发（push / pull_request）只构建 Android arm64，其他平台和 armv7 只在手动 workflow_dispatch 或 release.yml 复用调用时构建，避开上游 macOS / iOS 托管 runner 抢占失败
+          ENABLE_WINDOWS: ${{ github.event_name != 'push' && github.event_name != 'pull_request' && (!contains(toJSON(inputs), '"enable_windows"') || inputs.enable_windows) }}
+          ENABLE_MACOS: ${{ github.event_name != 'push' && github.event_name != 'pull_request' && (!contains(toJSON(inputs), '"enable_macos"') || inputs.enable_macos) }}
+          ENABLE_IOS: ${{ github.event_name != 'push' && github.event_name != 'pull_request' && (!contains(toJSON(inputs), '"enable_ios"') || inputs.enable_ios) }}
+          ENABLE_LINUX: ${{ github.event_name != 'push' && github.event_name != 'pull_request' && (!contains(toJSON(inputs), '"enable_linux"') || inputs.enable_linux) }}
+          FORK_ARM64_ONLY: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+          # 二改结束
         run: ./tool/ci-build-plan.ps1
 
   lint:

@@ -15,7 +15,11 @@ if ($env:ENABLE_ANDROID -eq 'true') {
 $platforms = @(
   if ($env:ENABLE_ANDROID -eq 'true') {
     @{ target = 'android-arm64'; runner = 'ubuntu-24.04'; arch = 'x64' }
-    @{ target = 'android-armv7'; runner = 'ubuntu-24.04'; arch = 'x64' }
+    # 二改开始：fork 自动触发（FORK_ARM64_ONLY=true）只构建 arm64，手动 workflow_dispatch 或 release.yml 复用调用仍构建 armv7
+    if ($env:FORK_ARM64_ONLY -ne 'true') {
+      @{ target = 'android-armv7'; runner = 'ubuntu-24.04'; arch = 'x64' }
+    }
+    # 二改结束
   }
   if ($env:ENABLE_WINDOWS -eq 'true') {
     @{ target = 'windows-x64'; runner = 'windows-2022'; arch = 'x64' }
