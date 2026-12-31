@@ -4,7 +4,7 @@ name: Android arm64-v8a Debug + Release
 
 on:
   push:
-    branches: ['**', '!master']
+    branches-ignore: [master]
   workflow_dispatch:
 
 permissions:
