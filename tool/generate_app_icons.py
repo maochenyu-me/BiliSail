@@ -23,16 +23,31 @@ def inset_artwork(image, canvas_size, artwork_size):
     return canvas
 
 
-def save_android_icons(image, name):
+def save_android_icons(image, name, foreground=None):
     for density, size in {"mdpi": 48, "hdpi": 72, "xhdpi": 96,
                           "xxhdpi": 144, "xxxhdpi": 192}.items():
         image.resize((size, size), Image.Resampling.LANCZOS).save(
             android_res / f"mipmap-{density}/{name}.png")
-    # 56 dp of artwork on the 108 dp layer gives the mark the phone's
-    # proportions in the 72 dp viewport while keeping it inside the safe zone.
     foreground_dir = android_res / "drawable-xxxhdpi"
     foreground_dir.mkdir(exist_ok=True)
-    inset_artwork(image, 432, 224).save(foreground_dir / f"{name}_foreground.png")
+    if foreground is None:
+        # 56 dp of artwork on the 108 dp layer gives the mark the phone's
+        # proportions in the 72 dp viewport while keeping it inside the safe zone.
+        foreground = inset_artwork(image, 432, 224)
+    foreground.save(foreground_dir / f"{name}_foreground.png")
+
+
+# 二改开始：默认图标改用白底满版后，Android 自适应前景改由去掉画布白底的 SVG 生成透明安全区前景，避免前景叠出白色方块
+def default_adaptive_foreground():
+    svg = (root / "assets/branding/app_icon_source.svg").read_text(encoding="utf-8")
+    background = '<rect width="1024" height="1024" fill="#FFFFFF"/>'
+    assert svg.count(background) == 1
+    svg = svg.replace(background, "", 1)
+    artwork = Image.open(io.BytesIO(resvg_py.svg_to_bytes(
+        svg_string=svg, width=1024, height=1024))).convert("RGBA")
+    # 55 dp of artwork on the 108 dp layer stays inside the 66 dp safe circle.
+    return inset_artwork(artwork, 432, 220)
+# 二改结束
 
 
 def save_ios_icons(image, icon_dir):
@@ -64,7 +79,9 @@ def save_dock_icon(image, path):
 
 with Image.open(root / "assets/branding/app_icon.png") as image:
     image = image.convert("RGBA")
-    save_android_icons(image, "ic_launcher")
+    # 二改开始：默认图标传入透明自适应前景
+    save_android_icons(image, "ic_launcher", default_adaptive_foreground())
+    # 二改结束
     # AppKit presents the installed AppIcon. Keep the source margins here
     # and reserve the extra inset for the runtime Dock override below.
     for size in (16, 32, 64, 128, 256, 512, 1024):
@@ -94,6 +111,8 @@ with Image.open(root / "assets/branding/bilibili_pink.png") as original:
                sizes=[(size, size) for size in (16, 24, 32, 48, 64, 128, 256)])
     icon_dir = ios_assets / "BilibiliIcon.appiconset"
     icon_dir.mkdir(exist_ok=True)
+    # 二改开始：固定 LF 换行，避免 Windows 下重写备选图标 Contents.json 时产生无关改动
     (icon_dir / "Contents.json").write_text(
-        json.dumps(ios_contents, indent=2) + "\n", encoding="utf-8")
+        json.dumps(ios_contents, indent=2) + "\n", encoding="utf-8", newline="\n")
+    # 二改结束
     save_ios_icons(image, icon_dir)

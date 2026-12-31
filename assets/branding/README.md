@@ -1,20 +1,56 @@
 # BiliSail（哔帆）应用图标
 
-设计日期：2026-10-07。用户要求结合 BiliSail 名称与 B 站图标，重新设计原先复用的 UWP 启动图标。
+设计历经三轮：2026-10-07 第一版帆船、第二轮 C「船帆角标」；2026-12-31 按用户在第三轮候选中选定的方案 B 第二版（b2「小电视画框内的帆船」）更新为默认应用图标。
 
-## 设计与文件
+<!-- 二改开始：2026-12-31 采用第三轮方案 B 第二版（白底满版）作为当前默认图标 -->
+## 当前设计与文件（2026-12-31）
 
-当前采用第二轮 C「船帆角标」。以 B 站小电视为主体，保留粉色圆角外框、双天线、斜眼与嘴形，右下角加入小型蓝色船帆。屏幕内部为白色，外围透明；小电视在小尺寸下保持主要辨识度。2026-10-07 按用户选择设为应用图标，同日按要求在原画布中心等比放大主体 10%，保留造型和全部平台输出尺寸；根 README 顶部继续以 144 × 144 展示当前图稿。
+当前采用第三轮方案 B 第二版 `b2-tv-frame-sail-rich`：纯白底满版，粉色渐变小电视外框与圆头天线，屏幕内是蓝天、太阳、云朵、海浪和蓝色帆船。新设计本身就是不透明纯白背景，四角没有透明区域，这是用户明确要求的白底方案。
 
-- [app_icon.png](app_icon.png)：主体放大 10% 后的图稿，仍为 1254 × 1254，RGBA；透明边角与内部空隙。
-- [icon_preview.png](icon_preview.png)：16、24、32、48、64、128 px 在浅色、深色背景上的预览。
-- [icon_scale_comparison.png](icon_scale_comparison.png)：24、30、36、48、64 px 的放大前后对比，上行原图、下行放大 10%；浅色／深色背景上的图标按实际像素尺寸展示。
-- [第二轮三个方案](candidates-v2/README.md)：A、B、C 原图及并排预览全部保留；放大前图稿保存在 [C 原图](candidates-v2/c-sail-corner.png)，原多尺寸预览保存在 [icon_preview_v2.png](icon_preview_v2.png)。
-- [app_icon_v1.png](app_icon_v1.png) 与 [icon_preview_v1.png](icon_preview_v1.png)：保留第一版帆船图标与预览，生成提示词见下文历史记录。
-- [生成脚本](../../tool/generate_app_icons.py)：Android 五种密度与自适应前景、Windows 七种 ICO 尺寸、macOS 七种 AppIcon 尺寸、iOS AppIcon 全尺寸及 Linux 256 px 图标。iOS 在白底合成不透明 RGB，其余平台的图稿保留 alpha。
-- [主体缩放脚本](../../tool/scale_app_icon.ps1)：从保留的 C 原图重建当前图稿，固定 1.10 倍，不会重复放大当前文件。
+- [app_icon_source.svg](app_icon_source.svg)：当前默认图标的矢量源，原样复制自 [第三轮候选 B2 SVG](candidates-v3/b2-tv-frame-sail-rich.svg)，画布 `0 0 1024 1024`。
+- [app_icon.png](app_icon.png)：由矢量源通过 `resvg-py 0.5.0` 渲染的 1254 × 1254 RGBA 图稿，四角与整张画布均为不透明纯白（alpha 255）。
+- [第三轮候选目录](candidates-v3/)：保留 A「帆船与小电视徽章」[a-sail-boat-tv-badge.svg](candidates-v3/a-sail-boat-tv-badge.svg) / [PNG](candidates-v3/a-sail-boat-tv-badge.png)、B「小电视画框」[b-tv-frame-sail.svg](candidates-v3/b-tv-frame-sail.svg) / [PNG](candidates-v3/b-tv-frame-sail.png)、B 第二版（选中）[b2-tv-frame-sail-rich.svg](candidates-v3/b2-tv-frame-sail-rich.svg) / [PNG](candidates-v3/b2-tv-frame-sail-rich.png)、C「小电视与小船并排」[c-tv-and-boat-side-by-side.svg](candidates-v3/c-tv-and-boat-side-by-side.svg) / [PNG](candidates-v3/c-tv-and-boat-side-by-side.png)。候选文件原样保留，不改写。
+- [生成脚本](../../tool/generate_app_icons.py)：从 `app_icon.png` 生成 Android 五密度 PNG、Windows 七种 ICO 尺寸、macOS 七种 AppIcon 尺寸、iOS AppIcon 全尺寸及 Linux 256 px 图标；同时从 `app_icon_source.svg` 去掉画布白底后渲染 Android 自适应前景，并继续处理备选的粉红小电视。
+- [检查脚本](../../tool/check_app_icons.py)：核对两套原图、平台尺寸、像素与 iOS 不透明格式；默认图标额外核对白底四角、透明自适应前景的安全区与可见宽度，以及 macOS 非白内容宽度占比。
 
-当前图稿 SHA-256：`8bfa0684f99c9a530abf155f480e4ca1ef1c7a57b7c7c463f602980397b5d3e9`。
+当前图稿 `app_icon.png` SHA-256：`2f4f5503eb429e2bd09edc1dc631fa4c4162ef79f539c26d93c9f284202ca72a`。
+
+当前矢量源 `app_icon_source.svg` SHA-256：`d992b8d9c734a4a4fd4a1771832986cf335dbefd1d95f865f6013131e1978db1`。
+
+### Android 自适应图标处理
+
+`mipmap-anydpi-v26/ic_launcher.xml` 保持 `@android:color/white` 白色背景层与 `@drawable/ic_launcher_foreground` 前景引用不变。由于新图稿满版纯白，若直接把 `app_icon.png` 按旧办法居中缩入前景，会叠出一块不透明白色方块；现在改为在 `generate_app_icons.py` 中读取 `app_icon_source.svg`、移除根部的整画布白色 `<rect>` 后用 `resvg-py` 渲染透明图稿，再以 55 dp（220 px）图稿居中放入 432 px（108 dp）前景，保持安全区检查通过且无白色方块。传统五密度 `ic_launcher.png` 直接缩放白底原图。备选粉红小电视的 Android 资源保持原有 56 dp 透明前景生成方式不变。
+
+### 重建命令
+
+从矢量源重新渲染 1254 px 默认图稿（Windows PowerShell）：
+
+```text
+uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python -c "from pathlib import Path; import resvg_py; Path('assets/branding/app_icon.png').write_bytes(resvg_py.svg_to_bytes(svg_path='assets/branding/app_icon_source.svg', width=1254, height=1254))"
+```
+
+重新生成各平台图标资源：
+
+```text
+uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/generate_app_icons.py
+```
+
+重新核对尺寸、像素与安全检查：
+
+```text
+uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/check_app_icons.py
+```
+
+MSIX 的 `tool/build-release.ps1` 同样读取 `app_icon.png`，继续生成 targetsize、unplated、lightunplated 与 PRI。替换资源不等于系统已安装应用的图标缓存立即更新，也不代表 Android/macOS 设备显示已验收。
+
+### 当前版验证（2026-12-31）
+
+- `app_icon.png` 为 1254 × 1254 RGBA，四角及整幅为不透明纯白；`app_icon_source.svg` 与候选 B2 SVG 逐字节一致。
+- `uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/check_app_icons.py` 通过：79 项资源检查，包含默认图标与备选粉红小电视的 Android 五密度、两套 ICO 的 16/24/32/48/64/128/256 px、两套 iOS/iPadOS 全部声明尺寸、默认 macOS 七尺寸和 Linux 256 px；默认图标 Android 自适应前景透明、位于 66 dp 安全圆内且可见宽度占比约 0.701，macOS 1024 px 非白内容宽度占比约 0.914，iOS 图标为白底不透明 RGB。
+- `generate_app_icons.py` 重新生成后备选 `bilibili_pink.*`、`BilibiliIcon.appiconset` 与相关备选资源无改动；`git diff --check` 通过。
+- 本轮未构建或安装应用；Android 真机、macOS Dock、Windows Shell 与已安装版本图标缓存的实际显示尚未实测。
+
+<!-- 二改结束 -->
 
 ## 可选图标（2026-10-30）
 
@@ -30,13 +66,27 @@
 
 验证与未测项见[应用图标切换记录](../../docs/validation/app-icon-switching.md)。Bilibili 标识的权利仍归原权利人，本次采用不声明品牌或素材再分发授权。
 
+## 第二轮 C「船帆角标」（历史设计）
+
+设计日期：2026-10-07。用户要求结合 BiliSail 名称与 B 站图标，重新设计原先复用的 UWP 启动图标。第二轮采用 C「船帆角标」：以 B 站小电视为主体，保留粉色圆角外框、双天线、斜眼与嘴形，右下角加入小型蓝色船帆。屏幕内部为白色，外围透明；小电视在小尺寸下保持主要辨识度。2026-10-07 按用户选择设为应用图标，同日按要求在原画布中心等比放大主体 10%，保留造型和全部平台输出尺寸；根 README 顶部继续以 144 × 144 展示当前图稿。
+
+以下预览、对比与放大记录均保留为第二轮 C 版历史资料：
+
+- [icon_preview.png](icon_preview.png)：C 版 16、24、32、48、64、128 px 在浅色、深色背景上的预览。
+- [icon_scale_comparison.png](icon_scale_comparison.png)：C 版 24、30、36、48、64 px 的放大前后对比，上行原图、下行放大 10%；浅色／深色背景上的图标按实际像素尺寸展示。
+- [第二轮三个方案](candidates-v2/README.md)：A、B、C 原图及并排预览全部保留；放大前图稿保存在 [C 原图](candidates-v2/c-sail-corner.png)，原多尺寸预览保存在 [icon_preview_v2.png](icon_preview_v2.png)。
+- [app_icon_v1.png](app_icon_v1.png) 与 [icon_preview_v1.png](icon_preview_v1.png)：保留第一版帆船图标与预览，生成提示词见下文历史记录。
+- [主体缩放脚本](../../tool/scale_app_icon.ps1)：仅用于从保留的 C 原图重建放大 10% 的 C 版图稿，不再用于当前默认图标。
+
+第二轮 C 版放大后图稿 SHA-256：`8bfa0684f99c9a530abf155f480e4ca1ef1c7a57b7c7c463f602980397b5d3e9`。
+
 放大前 C 原图 SHA-256：`9afcde924a2464fbfe0664b4a5d3e6d9eb32d98447da562c59d94a2239d39df8`。
 
 第一版保留原图 SHA-256：`92011d5873166eb9e8eca38d032ff162ba95f05a103f293701e3ad8273f73df6`。
 
-当前设计的完整提示词与编辑输入 URL 见 [第二轮 prompts.json](candidates-v2/prompts.json)中的 C 条目，使用内置 `image_gen`，透明背景参数为 `true`。主体放大时先用内置 `image_gen` 生成预览；测量结果约为 11%，且有细微重绘，因此没有采用生成预览。最终资源直接从保留的 C 原图进行几何缩放，参数、预览提示词与结果说明见 [放大记录](scale-10-percent.json)。
+第二轮 C 版设计的完整提示词与编辑输入 URL 见 [第二轮 prompts.json](candidates-v2/prompts.json)中的 C 条目，使用内置 `image_gen`，透明背景参数为 `true`。主体放大时先用内置 `image_gen` 生成预览；测量结果约为 11%，且有细微重绘，因此没有采用生成预览。最终资源直接从保留的 C 原图进行几何缩放，参数、预览提示词与结果说明见 [放大记录](scale-10-percent.json)。
 
-重建主体放大的图稿（Windows）：
+重建 C 版主体放大的历史图稿（Windows，输出会覆盖 `assets/branding/app_icon.png`，仅作历史复现）：
 
 ```text
 pwsh -NoProfile -File tool/scale_app_icon.ps1
@@ -44,17 +94,7 @@ pwsh -NoProfile -File tool/scale_app_icon.ps1
 
 画布中心为 `(627, 627)`，像素坐标按 `p' = center + 1.10 × (p - center)` 变换，使用 System.Drawing HighQualityBicubic 插值。可见轮廓按 alpha 大于 128 测量，从 1073 × 971 增至 1180 × 1068 px；边界取整产生的比例差异不足一个像素。天线、小船帆和脚部完整保留。
 
-生成平台资源的命令：
-
-```text
-uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/generate_app_icons.py
-```
-
-该命令从保存的品牌 PNG 与小电视 SVG 构建平台资源，保留 alpha；不重新调用生成服务。历史品牌图稿的生成服务具有随机性，提示词用于追踪设计，不能保证重生成相同像素。没有新增应用运行依赖。运行 `uv run --with pillow==12.3.0 python tool/check_app_icons.py` 可检查两套尺寸、像素与 iOS 不透明格式。
-
-MSIX 的 `tool/build-release.ps1` 同样读取 `app_icon.png`，继续生成 targetsize、unplated、lightunplated 与 PRI。替换资源不等于系统已安装应用的图标缓存立即更新，也不代表 Android/macOS 设备显示已验收。
-
-## 当前版验证
+## 第二轮 C 版验证（历史记录）
 
 - 画布保持 1254 × 1254，RGBA 与透明边角保留；最终图稿通过固定 1.10 倍几何缩放生成，A、B、C 原图及第一版原图都保留在项目内。
 - Android 5 个、macOS 7 个 PNG 和 Windows 7 个 ICO 尺寸已从同一原图重新生成，保留透明边角；MSIX 继续从同一路径生成普通、targetsize 和两种主题 unplated 资源。
@@ -86,7 +126,7 @@ MSIX 的 `tool/build-release.ps1` 同样读取 `app_icon.png`，继续生成 tar
 | [Bilibili 官网](https://www.bilibili.com/) | [首页 apple-touch-icon](https://i0.hdslb.com/bfs/static/jinkela/long/images/512.png) | 粉色、小电视轮廓的视觉参考 |
 | [官方下载中心](https://app.bilibili.com/) | [页面小电视图标](https://i0.hdslb.com/bfs/activity-plat/static/20220518/49ddaeaba3a23f61a6d2695de40d45f0/2nqyzFm9He.jpeg) | 蓝色、倾斜双眼和圆角比例的视觉参考 |
 
-第一版图稿使用内置 `image_gen` 生成并精修；第二轮以官方下载中心小电视为编辑输入，保留主要造型并加入航行元素，当前采用其中的 C 版。官网输入原图未直接打包到应用。Bilibili 标识的权利归其权利人，本记录不声明品牌授权。项目是独立第三方客户端，项目整体许可证状态见 [第三方来源说明](../../THIRD_PARTY_NOTICES.md)。
+第一版图稿使用内置 `image_gen` 生成并精修；第二轮以官方下载中心小电视为编辑输入，保留主要造型并加入航行元素，采用其中的 C 版；第三轮候选为矢量 SVG 方案，用户选定 B2「小电视画框内的帆船」后成为当前默认图标。官网输入原图未直接打包到应用。Bilibili 标识的权利归其权利人，本记录不声明品牌授权。项目是独立第三方客户端，项目整体许可证状态见 [第三方来源说明](../../THIRD_PARTY_NOTICES.md)。
 
 ## 第一版初稿提示词
 

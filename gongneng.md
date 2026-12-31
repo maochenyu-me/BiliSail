@@ -154,3 +154,39 @@
 
 - `lib/features/search/presentation/search_discovery_panel.dart`
 - `gongneng.md`（本记录）
+
+## 2026-12-31：应用默认图标改为第三轮方案 B 第二版（白底小电视画框帆船）
+
+### 新增功能
+
+- 按用户选定，采用 `assets/branding/candidates-v3/b2-tv-frame-sail-rich.svg` / `.png` 作为默认应用图标：纯白底满版，粉色小电视外框内含蓝天与蓝色帆船，四角与整幅画布均为不透明纯白（不再有透明边角）。
+- 将该 SVG 原样保留为默认图标矢量源 `assets/branding/app_icon_source.svg`，用固定开发工具 `resvg-py 0.5.0` 渲染 1254 × 1254 RGBA 的 `assets/branding/app_icon.png`（SHA-256 `2f4f5503eb429e2bd09edc1dc631fa4c4162ef79f539c26d93c9f284202ca72a`）；矢量源 SHA-256 `d992b8d9c734a4a4fd4a1771832986cf335dbefd1d95f865f6013131e1978db1`。
+- 运行 `tool/generate_app_icons.py` 重新生成各平台默认图标资源：Android mipmap 五密度 `ic_launcher.png` 与 `drawable-xxxhdpi/ic_launcher_foreground.png`、iOS `AppIcon.appiconset` 全尺寸、macOS `AppIcon.appiconset` 七尺寸、Windows `app_icon.ico`（7 尺寸）、Linux 256 px PNG；备选粉红小电视资源保持不动。
+- Android 自适应图标 `mipmap-anydpi-v26/ic_launcher.xml` 仍使用 `@android:color/white` 背景层与 `@drawable/ic_launcher_foreground` 前景引用；因新图稿满版纯白，修改生成脚本从 `app_icon_source.svg` 移除整画布白色 `<rect>` 后渲染透明图稿，以 55 dp（220 px）居中放入 432 px 前景，避免叠出白色方块并保持 66 dp 安全区检查通过。
+- 修改 `tool/generate_app_icons.py` 写入备选 iOS `BilibiliIcon.appiconset/Contents.json` 时固定 LF 换行，避免 Windows 下重跑脚本产生无关换行改动。
+- 更新 `tool/check_app_icons.py`：默认图标改为校验四角不透明纯白、透明自适应前景与安全区、iOS 非白内容安全范围、macOS 非白内容宽度占比；备选粉红小电视仍按透明原图校验，并输出默认矢量源 SHA-256。
+- 更新 `assets/branding/README.md`（当前图稿/矢量源 SHA-256、第三轮 candidates-v3 与 B2 说明和链接、Android 自适应处理、重建/生成/检查命令、当前验证；第二轮 C 记录保留为历史）与 `assets/README.md` 当前图标说明；根 README 仍通过 `assets/branding/app_icon.png` 展示新图标。
+
+### 验证记录（2026-12-31）
+
+- `uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/generate_app_icons.py` 成功，`git status` 确认备选 `bilibili_pink.*`、`BilibiliIcon.appiconset`、`bilibili_icon.ico` 与备选 Android 资源无改动。
+- `uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/check_app_icons.py` 通过：共 79 项资源检查，包含两套 Android 五密度、两套 ICO 16/24/32/48/64/128/256 px、两套 iOS/iPadOS 全部声明尺寸、默认 macOS 七尺寸与 Linux 256 px；默认图标四角不透明纯白，自适应前景透明且位于安全圆内、可见宽度占比约 0.701，macOS 1024 px 非白内容宽度占比约 0.914，iOS 为白底不透明 RGB。
+- 用 Pillow 逐项复核关键尺寸：`app_icon.png` 1254 × 1254 RGBA；Android `mdpi 48 / hdpi 72 / xhdpi 96 / xxhdpi 144 / xxxhdpi 192`；`ic_launcher_foreground.png` 432 × 432 RGBA 且角落透明；iOS 1024、180、120、87、80、76、60、58、40、29、20 px 等声明尺寸与 ICO 7 尺寸齐全。
+- `git diff --check` 通过；未改动业务代码，未 push。本轮未构建/安装应用，真机与已安装版本图标缓存显示尚未实测。
+
+### 改动文件
+
+- `assets/branding/app_icon_source.svg`（新增，复制自 `assets/branding/candidates-v3/b2-tv-frame-sail-rich.svg`）
+- `assets/branding/app_icon.png`（重新渲染为白底满版 1254 px）
+- `assets/branding/candidates-v3/`（新增，第三轮候选 SVG 与 PNG 原样保留）
+- `android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`
+- `android/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png`（透明安全区前景）
+- `ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png`
+- `macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_{16,32,64,128,256,512,1024}.png`
+- `windows/runner/resources/app_icon.ico`
+- `linux/packaging/dev.bilisail.bilisail.png`
+- `tool/generate_app_icons.py`
+- `tool/check_app_icons.py`
+- `assets/branding/README.md`
+- `assets/README.md`
+- `gongneng.md`（本记录）

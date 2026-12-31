@@ -26,11 +26,15 @@ SHA-256 见 [来源哈希](fonts/alibaba_puhuiti/source_hashes.json)。用户目
 
 ## BiliSail 应用图标
 
-2026-10-07 按用户要求重新设计“哔帆 / BiliSail”应用图标，目前采用第二轮 C「船帆角标」：保留 B 站小电视的粉色圆角外框、天线与表情，仅在右下角加入蓝色小船帆。设计使用内置 `image_gen` 辅助生成，同日按用户要求在画布尺寸不变的情况下将主体几何放大 10%；透明 PNG 位于 `branding/app_icon.png`，不再使用 UWP 启动图标。第二轮三个方案、放大前 C 原图与预览、第一版帆船方案均保留在项目中，路径与放大前后对比见 [品牌资源说明](branding/README.md)。
+<!-- 二改开始：2026-12-31 当前默认图标改为第三轮方案 B 第二版（白底满版） -->
+2026-12-31 按用户选定，默认应用图标改为第三轮方案 B 第二版（b2「小电视画框内的帆船」）：纯白底满版，粉色小电视外框内含蓝天与蓝色帆船，四角不透明；矢量源见 `branding/app_icon_source.svg`，1254px 渲染图见 `branding/app_icon.png`，第三轮候选保留在 `branding/candidates-v3/`，平台资源与 Android 透明自适应前景的生成和检查见 [品牌资源说明](branding/README.md)。
+
+2026-10-07 第二轮 C「船帆角标」及第一版帆船方案改作历史保留：C 版保留 B 站小电视的粉色圆角外框、天线与表情，仅在右下角加入蓝色小船帆，使用内置 `image_gen` 辅助生成并在画布尺寸不变的情况下将主体几何放大 10%；原 C 版预览与对比、第二轮三个方案、放大前 C 原图均保留在项目中，路径与放大前后对比见 [品牌资源说明](branding/README.md)。
+<!-- 二改结束 -->
 
 视觉参考取自 [Bilibili 官网](https://www.bilibili.com/)及其[官方下载中心](https://app.bilibili.com/)公开加载的图标，官网原图没有内置到应用。参考 URL、采用范围、生成提示词、最终 SHA-256 与浅色／深色多尺寸预览见 [品牌资源说明](branding/README.md)。本记录不表示取得 Bilibili 品牌授权。
 
-Windows ICO、Android 各密度 PNG 和 macOS AppIcon PNG 由品牌原图等比缩放生成；复现命令：`uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/generate_app_icons.py`。2026-10-30 增加可选粉红小电视，使用固定提交的 Simple Icons Bilibili SVG（CC0），保留源图、许可、1254px 渲染图与平台尺寸；不提供蓝色版本，详见[品牌说明](branding/README.md#可选图标2026-10-30)。MSIX 打包沿用 `tool/build-release.ps1`，从默认品牌原图生成普通及两种主题的 unplated 资源。生成工具仅为开发工具，不新增应用运行依赖。
+Windows ICO、Android 各密度 PNG 和 macOS AppIcon PNG 由品牌原图等比缩放生成，默认图标渲染与平台资源复现命令见 [品牌资源说明](branding/README.md#重建命令)：`uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/generate_app_icons.py`。2026-10-30 增加可选粉红小电视，使用固定提交的 Simple Icons Bilibili SVG（CC0），保留源图、许可、1254px 渲染图与平台尺寸；不提供蓝色版本，详见[品牌说明](branding/README.md#可选图标2026-10-30)。MSIX 打包沿用 `tool/build-release.ps1`，从默认品牌原图生成普通及两种主题的 unplated 资源。生成工具仅为开发工具，不新增应用运行依赖。
 
 ## UWP 业务图标
 
