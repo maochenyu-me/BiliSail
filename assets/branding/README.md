@@ -1,25 +1,25 @@
 # BiliSail（哔帆）应用图标
 
-设计历经三轮：2026-10-07 第一版帆船、第二轮 C「船帆角标」；2026-12-31 按用户在第三轮候选中选定的方案 B 第二版（b2「小电视画框内的帆船」）更新为默认应用图标。
+设计历经三轮：2026-10-07 第一版帆船、第二轮 C「船帆角标」；2026-12-31 按用户在第三轮候选中选定的方案 B 第二版透明背景版（b2「小电视画框内的帆船」）更新为默认应用图标。
 
-<!-- 二改开始：2026-12-31 采用第三轮方案 B 第二版（白底满版）作为当前默认图标 -->
+<!-- 二改开始：2026-12-31 采用第三轮方案 B 第二版透明背景版作为当前默认图标 -->
 ## 当前设计与文件（2026-12-31）
 
-当前采用第三轮方案 B 第二版 `b2-tv-frame-sail-rich`：纯白底满版，粉色渐变小电视外框与圆头天线，屏幕内是蓝天、太阳、云朵、海浪和蓝色帆船。新设计本身就是不透明纯白背景，四角没有透明区域，这是用户明确要求的白底方案。
+当前采用第三轮方案 B 第二版透明背景版 `b2-tv-frame-sail-rich-transparent`：去掉整幅白色画布底，背景透明，粉色渐变小电视外框与圆头天线、白色 bezel、屏幕内的蓝天、太阳、云朵、海浪和蓝色帆船保持实色；外框之外为透明区域（四角 alpha=0）。这是按用户要求从白底满版版切换而来。
 
-- [app_icon_source.svg](app_icon_source.svg)：当前默认图标的矢量源，原样复制自 [第三轮候选 B2 SVG](candidates-v3/b2-tv-frame-sail-rich.svg)，画布 `0 0 1024 1024`。
-- [app_icon.png](app_icon.png)：由矢量源通过 `resvg-py 0.5.0` 渲染的 1254 × 1254 RGBA 图稿，四角与整张画布均为不透明纯白（alpha 255）。
-- [第三轮候选目录](candidates-v3/)：保留 A「帆船与小电视徽章」[a-sail-boat-tv-badge.svg](candidates-v3/a-sail-boat-tv-badge.svg) / [PNG](candidates-v3/a-sail-boat-tv-badge.png)、B「小电视画框」[b-tv-frame-sail.svg](candidates-v3/b-tv-frame-sail.svg) / [PNG](candidates-v3/b-tv-frame-sail.png)、B 第二版（选中）[b2-tv-frame-sail-rich.svg](candidates-v3/b2-tv-frame-sail-rich.svg) / [PNG](candidates-v3/b2-tv-frame-sail-rich.png)、C「小电视与小船并排」[c-tv-and-boat-side-by-side.svg](candidates-v3/c-tv-and-boat-side-by-side.svg) / [PNG](candidates-v3/c-tv-and-boat-side-by-side.png)。候选文件原样保留，不改写。
-- [生成脚本](../../tool/generate_app_icons.py)：从 `app_icon.png` 生成 Android 五密度 PNG、Windows 七种 ICO 尺寸、macOS 七种 AppIcon 尺寸、iOS AppIcon 全尺寸及 Linux 256 px 图标；同时从 `app_icon_source.svg` 去掉画布白底后渲染 Android 自适应前景，并继续处理备选的粉红小电视。
-- [检查脚本](../../tool/check_app_icons.py)：核对两套原图、平台尺寸、像素与 iOS 不透明格式；默认图标额外核对白底四角、透明自适应前景的安全区与可见宽度，以及 macOS 非白内容宽度占比。
+- [app_icon_source.svg](app_icon_source.svg)：当前默认图标的矢量源，原样复制自 [第三轮候选 B2 透明背景 SVG](candidates-v3/b2-tv-frame-sail-rich-transparent.svg)，画布 `0 0 1024 1024`。
+- [app_icon.png](app_icon.png)：由矢量源通过 `resvg-py 0.5.0` 渲染的 1254 × 1254 RGBA 透明背景图稿，四角 alpha=0，框内白色 bezel 与屏幕保持不透明实色。
+- [第三轮候选目录](candidates-v3/)：保留 A「帆船与小电视徽章」[a-sail-boat-tv-badge.svg](candidates-v3/a-sail-boat-tv-badge.svg) / [PNG](candidates-v3/a-sail-boat-tv-badge.png)、B「小电视画框」[b-tv-frame-sail.svg](candidates-v3/b-tv-frame-sail.svg) / [PNG](candidates-v3/b-tv-frame-sail.png)、B 第二版白底满版 [b2-tv-frame-sail-rich.svg](candidates-v3/b2-tv-frame-sail-rich.svg) / [PNG](candidates-v3/b2-tv-frame-sail-rich.png)、B 第二版透明背景版（选中）[b2-tv-frame-sail-rich-transparent.svg](candidates-v3/b2-tv-frame-sail-rich-transparent.svg) / [PNG](candidates-v3/b2-tv-frame-sail-rich-transparent.png)、C「小电视与小船并排」[c-tv-and-boat-side-by-side.svg](candidates-v3/c-tv-and-boat-side-by-side.svg) / [PNG](candidates-v3/c-tv-and-boat-side-by-side.png)。候选文件原样保留，不改写。
+- [生成脚本](../../tool/generate_app_icons.py)：从 `app_icon.png` 生成 Android 五密度 PNG、Windows 七种 ICO 尺寸、macOS 七种 AppIcon 尺寸、iOS AppIcon 全尺寸及 Linux 256 px 图标；默认图标 Android 自适应前景按 55 dp（220 px）居中放入 432 px 透明前景，备选粉红小电视保持 56 dp。
+- [检查脚本](../../tool/check_app_icons.py)：核对两套原图、平台尺寸、像素与 iOS 不透明格式；两套均为透明原图，四角须 alpha=0，默认图标额外核对透明自适应前景的安全区与可见宽度，以及 macOS 可见图案宽度占比（约 0.914）。
 
-当前图稿 `app_icon.png` SHA-256：`2f4f5503eb429e2bd09edc1dc631fa4c4162ef79f539c26d93c9f284202ca72a`。
+当前图稿 `app_icon.png` SHA-256：`b4a57732d940a758709f2800fa14dce530afc5cfd9bd46c725be866ecaad836f`。
 
-当前矢量源 `app_icon_source.svg` SHA-256：`d992b8d9c734a4a4fd4a1771832986cf335dbefd1d95f865f6013131e1978db1`。
+当前矢量源 `app_icon_source.svg`（持久化 LF 换行后）SHA-256：`a500812221e616e8dbd27dc62be047f02d37a2f4bc79d9db6b8ae955d8e2fa7b`。
 
 ### Android 自适应图标处理
 
-`mipmap-anydpi-v26/ic_launcher.xml` 保持 `@android:color/white` 白色背景层与 `@drawable/ic_launcher_foreground` 前景引用不变。由于新图稿满版纯白，若直接把 `app_icon.png` 按旧办法居中缩入前景，会叠出一块不透明白色方块；现在改为在 `generate_app_icons.py` 中读取 `app_icon_source.svg`、移除根部的整画布白色 `<rect>` 后用 `resvg-py` 渲染透明图稿，再以 55 dp（220 px）图稿居中放入 432 px（108 dp）前景，保持安全区检查通过且无白色方块。传统五密度 `ic_launcher.png` 直接缩放白底原图。备选粉红小电视的 Android 资源保持原有 56 dp 透明前景生成方式不变。
+`mipmap-anydpi-v26/ic_launcher.xml` 保持 `@android:color/white` 白色背景层与 `@drawable/ic_launcher_foreground` 前景引用不变。当前透明背景图稿直接以 55 dp（220 px）居中放入 432 px（108 dp）透明前景，外框外透明区域不会叠出白色方块，并通过 66 dp 安全区检查；传统五密度 `ic_launcher.png` 直接缩放透明原图。备选粉红小电视的 Android 资源保持原有 56 dp 透明前景生成方式不变。
 
 ### 重建命令
 
@@ -45,8 +45,8 @@ MSIX 的 `tool/build-release.ps1` 同样读取 `app_icon.png`，继续生成 tar
 
 ### 当前版验证（2026-12-31）
 
-- `app_icon.png` 为 1254 × 1254 RGBA，四角及整幅为不透明纯白；`app_icon_source.svg` 与候选 B2 SVG 逐字节一致。
-- `uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/check_app_icons.py` 通过：79 项资源检查，包含默认图标与备选粉红小电视的 Android 五密度、两套 ICO 的 16/24/32/48/64/128/256 px、两套 iOS/iPadOS 全部声明尺寸、默认 macOS 七尺寸和 Linux 256 px；默认图标 Android 自适应前景透明、位于 66 dp 安全圆内且可见宽度占比约 0.701，macOS 1024 px 非白内容宽度占比约 0.914，iOS 图标为白底不透明 RGB。
+- `app_icon.png` 为 1254 × 1254 RGBA，四角 alpha=0；`app_icon_source.svg` 与候选 B2 透明背景 SVG 内容一致。
+- `uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/check_app_icons.py` 通过：79 项资源检查，包含默认图标与备选粉红小电视的 Android 五密度、两套 ICO 的 16/24/32/48/64/128/256 px、两套 iOS/iPadOS 全部声明尺寸、默认 macOS 七尺寸和 Linux 256 px；默认图标 Android 自适应前景透明、位于 66 dp 安全圆内且可见宽度占比约 0.70，macOS 1024 px 可见图案宽度占比约 0.914，iOS 图标为合成白底不透明 RGB。
 - `generate_app_icons.py` 重新生成后备选 `bilibili_pink.*`、`BilibiliIcon.appiconset` 与相关备选资源无改动；`git diff --check` 通过。
 - 本轮未构建或安装应用；Android 真机、macOS Dock、Windows Shell 与已安装版本图标缓存的实际显示尚未实测。
 

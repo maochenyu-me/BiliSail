@@ -9,7 +9,6 @@
       <stop offset="1" stop-color="#F2FBFF"/>
     </linearGradient>
   </defs>
-  <rect width="1024" height="1024" fill="#FFFFFF"/>
   <g fill="none" stroke="url(#tvPink)" stroke-width="52" stroke-linecap="round">
     <path d="M254 200 L136 66"/>
     <path d="M770 200 L888 66"/>

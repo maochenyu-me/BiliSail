@@ -190,3 +190,36 @@
 - `assets/branding/README.md`
 - `assets/README.md`
 - `gongneng.md`（本记录）
+
+## 2026-12-31：应用默认图标改为第三轮方案 B 第二版透明背景版
+
+### 改动内容
+
+- 按用户要求将默认图标从白底满版切换为透明背景版：矢量源 `assets/branding/app_icon_source.svg` 原样复制自 `assets/branding/candidates-v3/b2-tv-frame-sail-rich-transparent.svg`（SHA-256 `a500812221e616e8dbd27dc62be047f02d37a2f4bc79d9db6b8ae955d8e2fa7b`），用 `resvg-py 0.5.0` 重新渲染 1254 × 1254 RGBA 透明背景的 `assets/branding/app_icon.png`（SHA-256 `b4a57732d940a758709f2800fa14dce530afc5cfd9bd46c725be866ecaad836f`）：整幅白底已去掉，tv 外框外 alpha=0，框内白色 bezel 与屏幕天空保持实色。
+- 运行 `tool/generate_app_icons.py` 重新生成各平台默认图标：Android 五密度 `ic_launcher.png` 与透明角 `drawable-xxxhdpi/ic_launcher_foreground.png`（55 dp / 220 px 居中，满足 66 dp 安全区）、iOS `AppIcon.appiconset`（合成不透明白底 RGB）、macOS 七尺寸（保持透明）、Windows `app_icon.ico`（7 尺寸，透明）、Linux 256 px PNG；备选粉红小电视资源保持不动。
+- 调整上一提交为白底满版加入的脚本逻辑：移除「从 SVG 去掉白底生成前景」的特殊处理，`tool/generate_app_icons.py` 恢复直接由透明 `app_icon.png` 缩放生成前景（默认 220 px、备选 224 px）；`tool/check_app_icons.py` 回到透明图标口径（两套原图四角 alpha=0、默认前景 220 px 安全圈与可见宽度、macOS 按 alpha 可见宽度 0.90–0.93 校验），保留默认矢量源 SHA-256 输出与固定 LF 写入备选 `Contents.json`。
+- 更新 `assets/branding/README.md`、`assets/README.md`（当前默认图标为透明背景版、新 SHA-256、candidates-v3 含白底与透明两版及 B2 透明说明）并在 `gongneng.md` 追加本记录；`b2-tv-frame-sail-rich-transparent.svg` / `.png` 一并提交到 `candidates-v3/`。
+
+### 验证记录（2026-12-31）
+
+- `uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/generate_app_icons.py` 成功，备选 `bilibili_pink.*`、`BilibiliIcon.appiconset`、`bilibili_icon.ico` 与备选 Android 资源无改动。
+- `uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/check_app_icons.py` 通过：79 项资源检查；`app_icon.png` 为 1254 × 1254 RGBA，四角 alpha=0；默认自适应前景透明且位于 66 dp 安全圆内，可见宽度占比约 0.70；macOS 1024 px 可见宽度占比约 0.914；iOS 全部声明尺寸为白底不透明 RGB。
+- `git diff --check` 通过；工作区干净，提交后推送至 `origin/feat/app-icon-sail-b` 并核对 GitHub Actions。
+
+### 改动文件
+
+- `assets/branding/app_icon_source.svg`
+- `assets/branding/app_icon.png`
+- `assets/branding/candidates-v3/b2-tv-frame-sail-rich-transparent.svg`（新增）
+- `assets/branding/candidates-v3/b2-tv-frame-sail-rich-transparent.png`（新增）
+- `android/app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_launcher.png`
+- `android/app/src/main/res/drawable-xxxhdpi/ic_launcher_foreground.png`
+- `ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png`
+- `macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_{16,32,64,128,256,512,1024}.png`
+- `windows/runner/resources/app_icon.ico`
+- `linux/packaging/dev.bilisail.bilisail.png`
+- `tool/generate_app_icons.py`
+- `tool/check_app_icons.py`
+- `assets/branding/README.md`
+- `assets/README.md`
+- `gongneng.md`（本记录）

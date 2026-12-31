@@ -1,14 +1,10 @@
-"""Check icon sizes and generated pixels: uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/check_app_icons.py."""
+"""Check icon sizes and generated pixels: uv run --with pillow==12.3.0 python tool/check_app_icons.py."""
 import hashlib
-import io
 import json
 from pathlib import Path
 from xml.etree import ElementTree
 
-from PIL import Image, ImageChops
-# 二改开始：核对默认图标去白底 SVG 生成的透明自适应前景
-import resvg_py
-# 二改结束
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 ANDROID_RES = ROOT / "android/app/src/main/res"
@@ -40,23 +36,6 @@ def visible_width(image):
     return x1 - x0
 
 
-# 二改开始：白底满版图标的留白是纯白，改查非白可见内容的安全范围与宽度
-def check_content_safe_circle(image, radius, name):
-    center = (image.width - 1) / 2
-    for index, pixel in enumerate(image.convert("RGB").get_flattened_data()):
-        if min(pixel) < 250:
-            y, x = divmod(index, image.width)
-            assert (x - center)**2 + (y - center)**2 <= radius**2, (name, x, y)
-
-
-def content_width(image):
-    difference = ImageChops.difference(
-        image.convert("RGB"), Image.new("RGB", image.size, "white")).convert("L")
-    x0, _, x1, _ = difference.point(lambda v: 255 if v > 5 else 0).getbbox()
-    return x1 - x0
-# 二改结束
-
-
 def check_png(path, original, size):
     global checked
     expected = original.resize((size, size), Image.Resampling.LANCZOS)
@@ -74,13 +53,9 @@ for name, source, android, windows, ios in (
     with Image.open(ROOT / "assets/branding" / source) as original:
         original = original.convert("RGBA")
         assert original.size == (1254, 1254), source
-        # 二改开始：默认图标为纯白底满版，四角须为不透明纯白；粉红小电视仍保持透明边角
-        opaque_source = original.getpixel((0, 0))[3] == 255
-        if opaque_source:
-            for point in ((0, 0), (1253, 0), (0, 1253), (1253, 1253)):
-                assert original.getpixel(point) == (255, 255, 255, 255), (source, point)
-        else:
-            assert original.getpixel((0, 0))[3] == 0, source
+        # 二改开始：两套原图均为透明背景，四角须保持 alpha=0
+        for point in ((0, 0), (1253, 0), (0, 1253), (1253, 1253)):
+            assert original.getpixel(point)[3] == 0, (source, point)
         # 二改结束
         for density, size in DENSITIES.items():
             check_png(f"android/app/src/main/res/mipmap-{density}/{android}.png", original, size)
@@ -88,17 +63,8 @@ for name, source, android, windows, ios in (
         assert adaptive.tag == "adaptive-icon", android
         assert adaptive.find("background").get(ANDROID_DRAWABLE) == "@android:color/white", android
         assert adaptive.find("foreground").get(ANDROID_DRAWABLE) == f"@drawable/{android}_foreground", android
-        # 二改开始：默认图标前景由 app_icon_source.svg 去掉白底矩形后渲染，保持透明与安全区
-        if name == "bilisail":
-            svg = (ROOT / "assets/branding/app_icon_source.svg").read_text(encoding="utf-8")
-            background = '<rect width="1024" height="1024" fill="#FFFFFF"/>'
-            assert svg.count(background) == 1, name
-            svg = svg.replace(background, "", 1)
-            artwork = Image.open(io.BytesIO(resvg_py.svg_to_bytes(
-                svg_string=svg, width=1024, height=1024))).convert("RGBA")
-            foreground = inset_artwork(artwork, 432, 220)
-        else:
-            foreground = inset_artwork(original, 432, 224)
+        # 二改开始：默认透明图标前景用 55 dp 以通过 66 dp 安全圆；备选保持原 56 dp
+        foreground = inset_artwork(original, 432, 220 if name == "bilisail" else 224)
         # 二改结束
         check_png(ANDROID_RES / f"drawable-xxxhdpi/{android}_foreground.png", foreground, 432)
         # The 66 dp safe circle is centered in the 108 dp layer at 4x density.
@@ -112,14 +78,7 @@ for name, source, android, windows, ios in (
         icon_dir = Path(f"ios/Runner/Assets.xcassets/{ios}.appiconset")
         contents = json.loads((ROOT / icon_dir / "Contents.json").read_text(encoding="utf-8"))
         artwork = inset_artwork(original, 1024, 800)
-        # 二改开始：白底满版图稿检查非白内容安全范围；透明备选仍检查全部 alpha
-        if opaque_source:
-            white_canvas = Image.new("RGBA", artwork.size, "white")
-            white_canvas.alpha_composite(artwork)
-            check_content_safe_circle(white_canvas, 512, ios)
-        else:
-            check_safe_circle(artwork, 512, ios)
-        # 二改结束
+        check_safe_circle(artwork, 512, ios)
         opaque = Image.new("RGBA", artwork.size, "white")
         opaque.alpha_composite(artwork)
         opaque = opaque.convert("RGB")
@@ -130,13 +89,9 @@ for name, source, android, windows, ios in (
             app_icons = ROOT / "macos/Runner/Assets.xcassets/AppIcon.appiconset"
             # Only the runtime Dock override needs extra padding.
             with Image.open(app_icons / "app_icon_1024.png") as installed:
-                # 二改开始：白底满版按非白内容宽度核对比例，透明备选沿用 alpha 宽度
-                if opaque_source:
-                    ratio = content_width(installed) / installed.width
-                    assert 0.90 <= ratio <= 0.93, ("macOS AppIcon content width", ratio)
-                else:
-                    ratio = visible_width(installed) / installed.width
-                    assert 0.93 <= ratio <= 0.95, ("macOS AppIcon width", ratio)
+                # 二改开始：透明背景版默认图标可见图案宽度占比约 91.4%，按透明 alpha 宽度校验
+                ratio = visible_width(installed) / installed.width
+                assert 0.90 <= ratio <= 0.93, ("macOS AppIcon width", ratio)
                 # 二改结束
             for size in (16, 32, 64, 128, 256, 512, 1024):
                 check_png(app_icons / f"app_icon_{size}.png", original, size)
