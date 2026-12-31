@@ -347,3 +347,23 @@
 - `test/features/settings/settings_backup_section_test.dart`（新增）
 - `test/core/platform/settings_file_storage_test.dart`（新增）
 - `gongneng.md`（本记录）
+
+## 2026-12-31：发布 0.0.1+2（设置页搜索、设置备份与导入导出等）
+
+### 修改内容
+
+- `pubspec.yaml` 版本号由 `0.0.1+1` 升至 `0.0.1+2`（Android versionCode 102），Release tag `v0.0.1+2`。
+- 合并 `feat/settings-search`（40ff2135，设置页搜索）与 `feat/settings-backup`（d6613069，设置配置的备份与导入导出）到 `master`。
+
+### 更新日志（0.0.1+2）
+
+- 新增设置页搜索（Android）：设置页顶部搜索框实时搜索全部设置项，点击结果跳转定位并高亮。
+- 新增设置配置的备份与导入导出（Android）：应用内备份/恢复、导出 JSON 配置文件、从文件导入覆盖恢复。
+- 搜索页热搜增强：新增「搜索页热搜置顶」开关、热搜展开全部/刷新/隐藏按钮与全屏热搜榜单页。
+- 扫码登录支持「跳转哔哩哔哩登录」。
+- 应用默认图标更换为帆船小电视新图标（透明背景）。
+
+### 改动文件
+
+- `pubspec.yaml`
+- `gongneng.md`（本记录）
