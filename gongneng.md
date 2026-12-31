@@ -132,3 +132,25 @@
 - `test/features/search/search_discovery_test.dart`
 - `test/features/search/search_discovery_panel_test.dart`（新增）
 - `gongneng.md`（本记录）
+
+## 2026-12-31：修复搜索面板热搜标题行窄宽度溢出（CI 测试失败）
+
+### 修复内容
+
+- `search_discovery_panel.dart` 的热搜标题行原本用 `Row`（`Expanded(Text('热搜'))` + 3 个 `IconButton`），在搜索弹窗宽度变窄时（如桌面整合头部搜索框展开/收起动画中间帧，弹窗宽度跟随搜索框仅约 88px）放不下，`RenderFlex overflowed by 26~32 pixels`，导致 master CI 的 `Root app tests` 分片 0/2/3 共 7 个用例失败。
+- 改为 `Wrap`：外层 `Wrap(alignment: spaceBetween)` 放「热搜」标题与动作按钮组，按钮组本身也是 `Wrap`，空间不足时按钮自动换行，不再溢出；宽屏下布局与原来一致（标题在左、按钮在右）。
+- 保留「展开全部热搜 / 刷新热搜 / 隐藏热搜 / 显示热搜」的 Tooltip 与 Semantics 标签不变。
+
+### 验证记录（2026-12-31）
+
+- `flutter test test/app/integrated_header_test.dart`：18 项全部通过（原失败：`integrated search field and popup follow the dark palette`、`desktop search centers on the header...`）。
+- `flutter test test/app/shell_layout_test.dart`：73 项全部通过（原失败：`wide desktop search at / fits above the keyboard`）。
+- `flutter test test/app/workspace_shell_test.dart` 相关 4 项通过：`keyboard closes tabs after a mouse click unfocuses search`、`new tabs respect editors and workspace commands respect modal routes`、`mouse side key closes the active tab when enabled=true/false`。
+- `flutter test test/features/search`：98 项全部通过。
+- `flutter analyze lib/features/search/presentation/search_discovery_panel.dart`：无问题；`dart format --set-exit-if-changed` 无改动。
+- 尚未推送；远端 CI 待推送后验证。
+
+### 改动文件
+
+- `lib/features/search/presentation/search_discovery_panel.dart`
+- `gongneng.md`（本记录）

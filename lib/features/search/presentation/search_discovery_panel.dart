@@ -274,44 +274,53 @@ final class _SearchDiscoveryPanelState
         ),
     ];
     final trendingSection = <Widget>[
-      Row(
+      // 二改开始：搜索页热搜增强（用 Wrap 代替 Row，搜索弹窗展开动画等窄宽度下动作按钮自动换行，避免溢出）
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(child: Text('热搜', style: theme.textTheme.titleSmall)),
-          if (!trendingHidden) ...[
-            _trendingAction(
-              label: '展开全部热搜',
-              icon: const Icon(Icons.chevron_right),
-              onPressed: () => unawaited(_openTrending()),
-            ),
-            _trendingAction(
-              label: '刷新热搜',
-              icon: trendingLoading
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh),
-              onPressed: trendingLoading
-                  ? null
-                  : () => unawaited(_refreshTrending()),
-            ),
-            _trendingAction(
-              label: '隐藏热搜',
-              icon: const Icon(Icons.visibility_off),
-              onPressed: _savingTrendingHidden
-                  ? null
-                  : () => unawaited(_setTrendingHidden(true)),
-            ),
-          ] else
-            _trendingAction(
-              label: '显示热搜',
-              icon: const Icon(Icons.visibility),
-              onPressed: _savingTrendingHidden
-                  ? null
-                  : () => unawaited(_setTrendingHidden(false)),
-            ),
+          Text('热搜', style: theme.textTheme.titleSmall),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (!trendingHidden) ...[
+                _trendingAction(
+                  label: '展开全部热搜',
+                  icon: const Icon(Icons.chevron_right),
+                  onPressed: () => unawaited(_openTrending()),
+                ),
+                _trendingAction(
+                  label: '刷新热搜',
+                  icon: trendingLoading
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh),
+                  onPressed: trendingLoading
+                      ? null
+                      : () => unawaited(_refreshTrending()),
+                ),
+                _trendingAction(
+                  label: '隐藏热搜',
+                  icon: const Icon(Icons.visibility_off),
+                  onPressed: _savingTrendingHidden
+                      ? null
+                      : () => unawaited(_setTrendingHidden(true)),
+                ),
+              ] else
+                _trendingAction(
+                  label: '显示热搜',
+                  icon: const Icon(Icons.visibility),
+                  onPressed: _savingTrendingHidden
+                      ? null
+                      : () => unawaited(_setTrendingHidden(false)),
+                ),
+            ],
+          ),
         ],
       ),
+      // 二改结束
       if (_trendingHiddenError)
         const Padding(
           padding: EdgeInsets.only(bottom: 4),
