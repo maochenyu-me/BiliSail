@@ -19,7 +19,9 @@
 
 ### Android 自适应图标处理
 
-`mipmap-anydpi-v26/ic_launcher.xml` 保持 `@android:color/white` 白色背景层与 `@drawable/ic_launcher_foreground` 前景引用不变。当前透明背景图稿直接以 55 dp（220 px）居中放入 432 px（108 dp）透明前景，外框外透明区域不会叠出白色方块，并通过 66 dp 安全区检查；传统五密度 `ic_launcher.png` 直接缩放透明原图。备选粉红小电视的 Android 资源保持原有 56 dp 透明前景生成方式不变。
+<!-- 二改开始：默认自适应图标背景改为透明，前景保持 55 dp 并通过 66 dp 安全圆 -->
+`mipmap-anydpi-v26/ic_launcher.xml` 的背景层使用 `@android:color/transparent`（此前写死 `@android:color/white`，导致 Android 8+ 桌面在透明图稿外显示白色方块），前景仍引用 `@drawable/ic_launcher_foreground`。当前透明背景图稿以 55 dp（220 px）居中放入 432 px（108 dp）透明前景，外框外透明区域不会叠出白色方块；220 px 已是可通过 66 dp 安全区（所有 alpha≥16 像素均在半径 132 px 圆内）的最大尺寸，若再放大到 221 px 会有 2 个像素越界，因此保持现状。传统五密度 `ic_launcher.png` 直接缩放透明原图。备选粉红小电视的 `ic_launcher_bilibili.xml` 仍保持 `@android:color/white` 白色背景层与原有 56 dp 透明前景。
+<!-- 二改结束 -->
 
 ### 重建命令
 
@@ -46,6 +48,7 @@ MSIX 的 `tool/build-release.ps1` 同样读取 `app_icon.png`，继续生成 tar
 ### 当前版验证（2026-12-31）
 
 - `app_icon.png` 为 1254 × 1254 RGBA，四角 alpha=0；`app_icon_source.svg` 与候选 B2 透明背景 SVG 内容一致。
+- 默认 `mipmap-anydpi-v26/ic_launcher.xml` 背景层已改为 `@android:color/transparent`，`mipmap-anydpi-v26/ic_launcher_bilibili.xml` 保持 `@android:color/white`；前景仍为 55 dp（220 px）透明图稿。
 - `uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/check_app_icons.py` 通过：79 项资源检查，包含默认图标与备选粉红小电视的 Android 五密度、两套 ICO 的 16/24/32/48/64/128/256 px、两套 iOS/iPadOS 全部声明尺寸、默认 macOS 七尺寸和 Linux 256 px；默认图标 Android 自适应前景透明、位于 66 dp 安全圆内且可见宽度占比约 0.70，macOS 1024 px 可见图案宽度占比约 0.914，iOS 图标为合成白底不透明 RGB。
 - `generate_app_icons.py` 重新生成后备选 `bilibili_pink.*`、`BilibiliIcon.appiconset` 与相关备选资源无改动；`git diff --check` 通过。
 - 本轮未构建或安装应用；Android 真机、macOS Dock、Windows Shell 与已安装版本图标缓存的实际显示尚未实测。
@@ -60,7 +63,7 @@ MSIX 的 `tool/build-release.ps1` 同样读取 `app_icon.png`，继续生成 tar
 - [bilibili_pink.svg](bilibili_pink.svg) 仅设置 `#FB7299` 填色和安全边距，通过固定开发工具 `resvg-py 0.5.0` 渲染为透明 [bilibili_pink.png](bilibili_pink.png)，1254 × 1254，SHA-256 为 `1f28bac11797840eab6e5d1ffc8479cc48b7827599540defd2f5ac19404b9aee`。不增加应用运行依赖。
 - `generate_app_icons.py` 从两份高分辨率图稿生成平台资源。Linux 窗口图标从 Flutter 资产读取 1254px 原图，应用菜单使用分发包中的 256px 同源图标。
 - macOS 默认 AppIcon 从 `app_icon.png` 直接缩放，保留原图边距，由 AppKit 恢复安装图标。仅运行时替换 Dock 图标的[粉红小电视](bilibili_pink_macos.icns)在 1024px 透明画布上居中放置 820px 图稿，逻辑尺寸为 512pt。两套资源都包含 16/32/64/128/256/512/1024px 表示。应用内预览及侧边栏使用原 PNG，侧边栏随已保存的设置切换并保持 36 × 36 逻辑像素。
-- Android 通过两个启动别名切换桌面图标，正式与 `.test` 开发包分别保持选择。API 26 起两套图标均使用白底与带留白的自适应前景，API 24–25 使用原五密度 PNG。iOS 和 iPadOS 两套图标以 1024px 白底居中放置 800px 图稿，通过系统备用图标 API 切换。桌面刷新速度、旧固定快捷方式及系统提示由系统决定。
+- Android 通过两个启动别名切换桌面图标，正式与 `.test` 开发包分别保持选择。API 26 起默认哔帆图标使用透明背景层与带留白的透明自适应前景，粉红小电视仍使用白底与带留白的前景，API 24–25 使用原五密度 PNG。iOS 和 iPadOS 两套图标以 1024px 白底居中放置 800px 图稿，通过系统备用图标 API 切换。桌面刷新速度、旧固定快捷方式及系统提示由系统决定。
 - Windows 改变运行中窗口的大/小图标，新播放窗口沿用选择，播放窗标题栏返回按钮仍保留；任务栏分组与固定入口可能继续使用安装图标。macOS 只改变运行中的 Dock 图标；Linux 只改变窗口图标，Wayland/桌面环境可能优先显示 `.desktop` 中的安装图标。已有快捷方式、安装包、访达、启动台和 Linux 应用菜单图标不自动替换。
 - 选择保存在现有设置快照，旧值或非法值回退哔帆，恢复默认同步恢复图标。移动端启动读取系统保留的图标，避免 iOS 启动时重复弹提示；桌面启动重新应用已保存选择。切换与保存串行，保存失败尝试恢复原生图标，失败会显示重试提示。
 

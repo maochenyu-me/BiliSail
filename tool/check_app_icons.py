@@ -61,7 +61,11 @@ for name, source, android, windows, ios in (
             check_png(f"android/app/src/main/res/mipmap-{density}/{android}.png", original, size)
         adaptive = ElementTree.parse(ANDROID_RES / f"mipmap-anydpi-v26/{android}.xml").getroot()
         assert adaptive.tag == "adaptive-icon", android
-        assert adaptive.find("background").get(ANDROID_DRAWABLE) == "@android:color/white", android
+        # 二改开始：默认图标自适应背景透明，粉红小电视备选保持白底
+        expected_background = (
+            "@android:color/transparent" if name == "bilisail" else "@android:color/white")
+        assert adaptive.find("background").get(ANDROID_DRAWABLE) == expected_background, android
+        # 二改结束
         assert adaptive.find("foreground").get(ANDROID_DRAWABLE) == f"@drawable/{android}_foreground", android
         # 二改开始：默认透明图标前景用 55 dp 以通过 66 dp 安全圆；备选保持原 56 dp
         foreground = inset_artwork(original, 432, 220 if name == "bilisail" else 224)

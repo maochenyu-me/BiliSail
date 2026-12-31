@@ -223,3 +223,27 @@
 - `assets/branding/README.md`
 - `assets/README.md`
 - `gongneng.md`（本记录）
+
+## 2026-12-31：修复 Android 自适应默认图标白底方块（背景层改透明）
+
+### 修复内容
+
+- 用户安装透明图标构建后反馈 Android 桌面与图标选择处仍显示白底方块。根因：Android 8+ 桌面使用 `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml` 自适应图标，其 `<background android:drawable="@android:color/white" />` 写死白底；透明 PNG（`app_icon.png` 与 `mipmap-*/ic_launcher.png`）在 API 26+ 不会被桌面直接使用。
+- 将默认（哔帆）自适应图标背景改为系统透明色 `@android:color/transparent`，前景仍引用 `@drawable/ic_launcher_foreground`；备选粉红小电视 `ic_launcher_bilibili.xml` 保持 `@android:color/white` 不动。
+- 核对 `ic_launcher_foreground.png` 本身 432×432 RGBA 透明角，无需改图稿；评估放大前景：当前 55 dp（220 px）已是满足 66 dp 安全圆（半径 132 px、alpha≥16 像素全部在圆内）的最大尺寸，221 px 即有 2 个像素越界、224 px 有 22 个像素越界，故保持 220 px 不变。
+- 更新 `tool/check_app_icons.py`：默认图标 adaptive 背景断言为 `@android:color/transparent`，备选仍断言 `@android:color/white`。
+- 更新 `assets/branding/README.md`、`assets/README.md` 说明 Android 自适应透明背景与前景尺寸评估，并在 `gongneng.md` 记录本次修复。
+
+### 验证记录（2026-12-31）
+
+- `uv run --with pillow==12.3.0 --with resvg-py==0.5.0 python tool/check_app_icons.py` 通过：79 项资源检查，默认背景透明/备选背景白底断言均通过。
+- Pillow 确认 `app_icon.png` 四角 alpha=0，`ic_launcher_foreground.png` 为 432×432 RGBA 且角落透明。
+- `git diff --check` 通过；工作区干净，未改动图稿与 `bilibili_pink` 备选，未合并 `master`。
+
+### 改动文件
+
+- `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml`
+- `tool/check_app_icons.py`
+- `assets/branding/README.md`
+- `assets/README.md`
+- `gongneng.md`（本记录）

@@ -26,8 +26,8 @@ SHA-256 见 [来源哈希](fonts/alibaba_puhuiti/source_hashes.json)。用户目
 
 ## BiliSail 应用图标
 
-<!-- 二改开始：2026-12-31 当前默认图标改为第三轮方案 B 第二版透明背景版 -->
-2026-12-31 按用户选定，默认应用图标改为第三轮方案 B 第二版透明背景版（b2「小电视画框内的帆船」）：去掉整幅白色画布底，外框外透明（四角 alpha=0），粉色小电视外框内含白色 bezel、蓝天与蓝色帆船保持实色；矢量源见 `branding/app_icon_source.svg`，1254px 透明渲染图见 `branding/app_icon.png`，第三轮候选（含白底版与透明背景版）保留在 `branding/candidates-v3/`，平台资源与 Android 透明自适应前景的生成和检查见 [品牌资源说明](branding/README.md)。
+<!-- 二改开始：2026-12-31 当前默认图标改为第三轮方案 B 第二版透明背景版，Android 自适应背景透明 -->
+2026-12-31 按用户选定，默认应用图标改为第三轮方案 B 第二版透明背景版（b2「小电视画框内的帆船」）：去掉整幅白色画布底，外框外透明（四角 alpha=0），粉色小电视外框内含白色 bezel、蓝天与蓝色帆船保持实色；矢量源见 `branding/app_icon_source.svg`，1254px 透明渲染图见 `branding/app_icon.png`，第三轮候选（含白底版与透明背景版）保留在 `branding/candidates-v3/`。Android API 26+ 桌面使用自适应图标，默认哔帆图标背景层设为 `@android:color/transparent`（粉红小电视备选保持白底），平台资源与 Android 透明自适应前景的生成和检查见 [品牌资源说明](branding/README.md)。
 
 2026-10-07 第二轮 C「船帆角标」及第一版帆船方案改作历史保留：C 版保留 B 站小电视的粉色圆角外框、天线与表情，仅在右下角加入蓝色小船帆，使用内置 `image_gen` 辅助生成并在画布尺寸不变的情况下将主体几何放大 10%；原 C 版预览与对比、第二轮三个方案、放大前 C 原图均保留在项目中，路径与放大前后对比见 [品牌资源说明](branding/README.md)。
 <!-- 二改结束 -->
