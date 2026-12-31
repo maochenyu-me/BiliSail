@@ -37,12 +37,13 @@ $checks++
 
 if ((Get-AndroidVersionCode '1.0.2+0') -le (Get-AndroidVersionCode '0.5.7+5')) { throw 'Cannot upgrade the previous release.' }
 $checks++
-$zeroBuild = "package: name='dev.bilisail.bilisail' versionCode='10200' versionName='1.0.2'"
+# 二改开始：Android 包名改为 bili.smay.bfq，并补充 debug 包校验用例
+$zeroBuild = "package: name='bili.smay.bfq' versionCode='10200' versionName='1.0.2'"
 if ((ConvertFrom-AndroidApkBadging $zeroBuild '1.0.2+0') -ne 10200) { throw 'Zero-build APK rejected.' }
 $checks++
 Assert-Rejected { ConvertFrom-AndroidApkBadging ($zeroBuild.Replace("'10200'", "'10201'")) '1.0.2+0' }
 
-$valid = "package: name='dev.bilisail.bilisail' versionCode='5502' versionName='0.5.5' platformBuildVersionName='16'"
+$valid = "package: name='bili.smay.bfq' versionCode='5502' versionName='0.5.5' platformBuildVersionName='16'"
 if ((ConvertFrom-AndroidApkBadging $valid '0.5.5+2') -ne 5502) { throw 'Valid APK rejected.' }
 $checks++
 foreach ($invalidReport in @(
@@ -50,9 +51,28 @@ foreach ($invalidReport in @(
   $valid.Replace("'5502'", "'2002'"), # Old build-number-only encoding.
   $valid.Replace("'5502'", "'2'"),
   $valid.Replace("'0.5.5'", "'0.5.4'"),
-  $valid.Replace("'dev.bilisail.bilisail'", "'another.app'"),
-  $valid.Replace("'dev.bilisail.bilisail'", "'dev.bilisail.bilisail.test'"),
+  $valid.Replace("'bili.smay.bfq'", "'another.app'"),
+  $valid.Replace("'bili.smay.bfq'", "'dev.bilisail.bilisail'"),
+  $valid.Replace("'bili.smay.bfq'", "'bili.smay.bfq.debug'"),
   "$valid`napplication-debuggable`r`n",
   'not an APK manifest'
 )) { Assert-Rejected { ConvertFrom-AndroidApkBadging $invalidReport '0.5.5+2' } }
+
+$debugValid = @(
+  "package: name='bili.smay.bfq.debug' versionCode='5502' versionName='0.5.5' platformBuildVersionName='16'"
+  'application-debuggable'
+  "native-code: 'arm64-v8a'"
+) -join "`n"
+if ((ConvertFrom-AndroidDebugBadging $debugValid '0.5.5+2') -ne 5502) { throw 'Valid debug APK rejected.' }
+$checks++
+foreach ($invalidReport in @(
+  $debugValid.Replace("'bili.smay.bfq.debug'", "'bili.smay.bfq'"),
+  $debugValid.Replace("'bili.smay.bfq.debug'", "'bili.smay.bfq.test'"),
+  $debugValid.Replace("`napplication-debuggable", ''),
+  $debugValid.Replace("'5502'", "'5503'"),
+  $debugValid.Replace("'0.5.5'", "'0.5.4'"),
+  $debugValid.Replace("native-code: 'arm64-v8a'", "native-code: 'arm64-v8a' 'armeabi-v7a'"),
+  'not an APK manifest'
+)) { Assert-Rejected { ConvertFrom-AndroidDebugBadging $invalidReport '0.5.5+2' } }
+# 二改结束
 Write-Output "Android version checks passed: $checks"

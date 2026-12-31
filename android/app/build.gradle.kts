@@ -92,7 +92,9 @@ android {
 
     defaultConfig {
         // BiliSail application identity, shared with the MainActivity namespace.
-        applicationId = "dev.bilisail.bilisail"
+        // 二改开始：Android 应用包名改为 bili.smay.bfq；namespace 保持 dev.bilisail.bilisail，Kotlin 包名与组件名不变
+        applicationId = "bili.smay.bfq"
+        // 二改结束
         applicationIdSuffix = if (isDevelopmentBuild) ".test" else null
         manifestPlaceholders["bilisailAppLabel"] = if (isDevelopmentBuild) "BiliSail 测试版" else "BiliSail"
         manifestPlaceholders["probeImpeller"] = surfaceProbe && providers.gradleProperty("bilisailProbeImpeller").orNull == "true"
@@ -122,6 +124,14 @@ android {
         release {
             signingConfig = signingConfigs.getByName(if (isDevelopmentBuild || usePreviewSigning) "debug" else "release")
         }
+        // 二改开始：debug 包包名追加 .debug（bili.smay.bfq.debug），提供正式签名材料时与正式包共用同一签名
+        debug {
+            applicationIdSuffix = if (isDevelopmentBuild) null else ".debug"
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
+        // 二改结束
     }
 }
 

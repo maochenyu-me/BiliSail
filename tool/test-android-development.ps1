@@ -11,7 +11,9 @@ function Assert-DevelopmentRejected([scriptblock]$Action, [string]$Expected) {
   Assert-DevelopmentCheck ($message -and $message.Contains($Expected)) "Expected '$Expected', got '$message'."
 }
 $valid = @(
-  "package: name='dev.bilisail.bilisail.test' versionCode='12104' versionName='1.2.1'"
+  # 二改开始：开发测试包包名改为 bili.smay.bfq.test
+  "package: name='bili.smay.bfq.test' versionCode='12104' versionName='1.2.1'"
+  # 二改结束
   "application-label:'BiliSail 测试版'"
   "sdkVersion:'24'"
   "native-code: 'arm64-v8a'"
@@ -65,7 +67,9 @@ function adb {
     '-s mock shell settings put global stay_on_while_plugged_in 2' { return }
     '-s mock shell svc power stayon usb' { return }
     '-s mock shell input keyevent KEYCODE_WAKEUP' { return }
-    '-s mock shell am start -n dev.bilisail.bilisail.test/dev.bilisail.bilisail.MainActivity' { return }
+    # 二改开始：开发测试包包名改为 bili.smay.bfq.test（组件命名空间不变）
+    '-s mock shell am start -n bili.smay.bfq.test/dev.bilisail.bilisail.MainActivity' { return }
+    # 二改结束
     default { throw "Unexpected device operation: $line" }
   }
 }

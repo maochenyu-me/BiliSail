@@ -28,9 +28,11 @@ internal class AppUpdateHandler(private val activity: Activity, messenger: Binar
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val pm = activity.packageManager
-    private val eligible = activity.packageName == "dev.bilisail.bilisail" &&
+    // 二改开始：正式包名改为 bili.smay.bfq，应用内更新安装仅对正式直发包生效
+    private val eligible = activity.packageName == "bili.smay.bfq" &&
         pm.getPackageInfo(activity.packageName, PackageManager.GET_PERMISSIONS)
             .requestedPermissions?.contains(Manifest.permission.REQUEST_INSTALL_PACKAGES) == true
+    // 二改结束
     private var pending: MethodChannel.Result? = null
     private var registered = false
 

@@ -3,7 +3,9 @@
 . (Join-Path $PSScriptRoot 'android-version.ps1')
 
 # Local device validation must use this identity across every build mode.
-$AndroidDevelopmentPackageId = 'dev.bilisail.bilisail.test'
+# 二改开始：开发测试包包名随正式包改为 bili.smay.bfq.test
+$AndroidDevelopmentPackageId = 'bili.smay.bfq.test'
+# 二改结束
 $AndroidDevelopmentDisplayName = 'BiliSail 测试版'
 $AndroidDevelopmentBuildArgument = '--android-project-arg=bilisailDevelopmentBuild=true'
 

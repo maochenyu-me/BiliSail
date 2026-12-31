@@ -40,7 +40,7 @@ AppRelease _release(
   version: _version(value),
   notes: notes,
   prerelease: prerelease,
-  url: Uri.https('github.com', '/CKopoer/BiliSail/releases/tag/v$value'),
+  url: Uri.https('github.com', '/maochenyu-me/BiliSail/releases/tag/v$value'),
 );
 Map<String, Object?> _jsonRelease(
   String tag, {
@@ -53,7 +53,10 @@ Map<String, Object?> _jsonRelease(
   'prerelease': prerelease,
   'html_url':
       url ??
-      Uri.https('github.com', '/CKopoer/BiliSail/releases/tag/$tag').toString(),
+      Uri.https(
+        'github.com',
+        '/maochenyu-me/BiliSail/releases/tag/$tag',
+      ).toString(),
   'body': '更新说明',
 };
 
@@ -353,7 +356,7 @@ void main() {
           _jsonRelease('notes'),
           _jsonRelease(
             'v0.3.0+10',
-            url: 'https://github.com/CKopoer/BiliSail/releases/tag/v0.3.0%2B10',
+            url: 'https://github.com/maochenyu-me/BiliSail/releases/tag/v0.3.0%2B10',
           ),
           _jsonRelease('v0.3.0+2'),
           _jsonRelease('v0.1.0+200'),
@@ -467,17 +470,24 @@ void main() {
           url: 'https://github.com/Other/Repo/releases/tag/v1.0.0',
         ),
       ]),
+      // 二改开始：与上游解耦，上游仓库的 Release 链接不被接受
       jsonEncode([
         _jsonRelease(
           'v1.0.0',
-          url: 'https://user:pass@github.com/CKopoer/BiliSail/releases/tag/v1.0.0',
+          url: 'https://github.com/CKopoer/BiliSail/releases/tag/v1.0.0',
+        ),
+      ]),
+      // 二改结束
+      jsonEncode([
+        _jsonRelease(
+          'v1.0.0',
+          url: 'https://user:pass@github.com/maochenyu-me/BiliSail/releases/tag/v1.0.0',
         ),
       ]),
       jsonEncode([
         _jsonRelease(
           'v1.0.0',
-          url:
-              'https://github.com/CKopoer/BiliSail/releases/tag/v1.0.0?token=x',
+          url: 'https://github.com/maochenyu-me/BiliSail/releases/tag/v1.0.0?token=x',
         ),
       ]),
     ]) {
@@ -510,7 +520,7 @@ void main() {
   });
   test('automatic and manual checks use the current download source', () async {
     const api =
-        'https://api.github.com/repos/CKopoer/BiliSail/releases?per_page=100';
+        'https://api.github.com/repos/maochenyu-me/BiliSail/releases?per_page=100';
     final urls = <Uri>[];
     final repository = GitHubUpdateRepository(
       versionLoader: () async => _version('0.1.0+1'),
@@ -792,13 +802,16 @@ void main() {
         expect(isAllowedExternalLink(uri), isTrue);
       }
       for (final url in [
+        // 二改开始：与上游解耦，上游仓库链接不再放行
+        'https://github.com/CKopoer/BiliSail',
+        // 二改结束
         'https://github.com/Other/Repo',
-        'http://github.com/CKopoer/BiliSail',
-        'https://github.com:444/CKopoer/BiliSail',
-        'https://user@github.com/CKopoer/BiliSail',
-        'https://github.com/CKopoer/BiliSail?token=x',
-        'https://github.com/CKopoer/BiliSail/issues',
-        'https://github.com.evil.example/CKopoer/BiliSail',
+        'http://github.com/maochenyu-me/BiliSail',
+        'https://github.com:444/maochenyu-me/BiliSail',
+        'https://user@github.com/maochenyu-me/BiliSail',
+        'https://github.com/maochenyu-me/BiliSail?token=x',
+        'https://github.com/maochenyu-me/BiliSail/issues',
+        'https://github.com.evil.example/maochenyu-me/BiliSail',
       ]) {
         expect(isAllowedExternalLink(Uri.parse(url)), isFalse, reason: url);
       }
@@ -1189,9 +1202,9 @@ ${'long-code-line-' * 20}
       ..release = _release(
         '0.2.0',
         notes: '''
-[查看提交](https://github.com/CKopoer/BiliSail/compare/v0.1.0...v0.2.0)
+[查看提交](https://github.com/maochenyu-me/BiliSail/compare/v0.1.0...v0.2.0)
 
-[查看问题](/CKopoer/BiliSail/issues/123)
+[查看问题](/maochenyu-me/BiliSail/issues/123)
 
 [本地文件](file:///private.txt)
 
@@ -1207,8 +1220,10 @@ ${'long-code-line-' * 20}
     await tester.tap(find.text('查看问题'));
     await tester.pumpAndSettle();
     expect(opened, [
-      Uri.parse('https://github.com/CKopoer/BiliSail/compare/v0.1.0...v0.2.0'),
-      Uri.parse('https://github.com/CKopoer/BiliSail/issues/123'),
+      Uri.parse(
+        'https://github.com/maochenyu-me/BiliSail/compare/v0.1.0...v0.2.0',
+      ),
+      Uri.parse('https://github.com/maochenyu-me/BiliSail/issues/123'),
     ]);
     for (final label in ['本地文件', '脚本链接']) {
       await tester.tap(find.text(label));
@@ -1304,7 +1319,10 @@ ${'long-code-line-' * 20}
       );
       await tester.pumpAndSettle();
       expect(find.text('0.1.0+1'), findsOneWidget);
-      expect(find.text('https://github.com/CKopoer/BiliSail'), findsOneWidget);
+      expect(
+        find.text('https://github.com/maochenyu-me/BiliSail'),
+        findsOneWidget,
+      );
       expect(find.textContaining('Huawei'), findsNothing);
       expect(find.textContaining('阿里巴巴'), findsNothing);
       expect(opened, isEmpty);

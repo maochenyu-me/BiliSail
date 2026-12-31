@@ -37,11 +37,13 @@ class MainActivity : AudioServiceActivity() {
 
     // The dedicated Profile probe selects its window type before creation.
     // Keep RenderMode.surface so Flutter never goes through TextureView.
+    // 二改开始：开发测试包包名改为 bili.smay.bfq.test
     internal val layeredProbe by lazy {
-        packageName == "dev.bilisail.bilisail.test" &&
+        packageName == "bili.smay.bfq.test" &&
             intent.getBooleanExtra("bilisail-layered", false) &&
             getMetaData()?.getBoolean("dev.bilisail.surfaceProbe") == true
     }
+    // 二改结束
     internal var flutterSurface: FlutterSurfaceView? = null
         private set
     private val videoLayers = mutableSetOf<LayeredVideoHost>()

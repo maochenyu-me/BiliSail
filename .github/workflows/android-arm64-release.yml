@@ -1,0 +1,147 @@
+# 二改开始：maochenyu-me fork 的 Android arm64-v8a 构建工作流。
+# 推送非 master 分支或手动 workflow_dispatch 触发，一次性构建 debug 包与正式包并发布到 GitHub Releases。
+name: Android arm64-v8a Debug + Release
+
+on:
+  push:
+    branches: ['**', '!master']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-arm64-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  android:
+    name: Build Android arm64-v8a debug and release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve version from pubspec.yaml
+        id: version
+        shell: pwsh
+        run: |
+          $match = [regex]::Match((Get-Content -LiteralPath pubspec.yaml -Raw), '(?m)^version:\s*(\S+)\s*$')
+          if (!$match.Success) { throw 'pubspec.yaml has no version.' }
+          $version = $match.Groups[1].Value
+          if ($version -cnotmatch '^(0|[1-9][0-9]*)\.([0-9])\.([0-9])\+(0|[1-9][0-9]?)$') {
+            throw "Android version must be major.minor.patch+build with minor/patch 0..9 and build 0..99: $version"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "build_name=$($version.Split('+')[0])" >> $env:GITHUB_OUTPUT
+          "build_number=$($version.Split('+')[1])" >> $env:GITHUB_OUTPUT
+      - name: Set up Java for Android
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Restore Gradle caches
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: bilisail-gradle-v1-linux-x64-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', '**/pubspec.lock', '.flutter-version') }}
+      - uses: ./.github/actions/restore-flutter
+        id: flutter
+      - name: Set up Android NDK
+        shell: bash
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "GRADLE_OPTS=${GRADLE_OPTS:-} -Dorg.gradle.vfs.watch=false" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/restore-mux
+        id: mux-cache
+        with:
+          target: android-arm64
+      - name: Prepare Android signing keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_SIGNING_CERTIFICATE_SHA256: ${{ vars.ANDROID_SIGNING_CERTIFICATE_SHA256 }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_SIGNING_CERTIFICATE_SHA256; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing Android signing setting: $name"
+              exit 1
+            fi
+          done
+          if ! [[ "$ANDROID_SIGNING_CERTIFICATE_SHA256" =~ ^[0-9a-fA-F]{64}$ ]]; then
+            echo '::error::ANDROID_SIGNING_CERTIFICATE_SHA256 must be 64 hex characters.'
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/bilisail-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          if [ ! -s "$keystore" ]; then
+            echo '::error::Decoded Android keystore is empty.'
+            exit 1
+          fi
+          echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
+      - name: Build and verify release APK
+        shell: pwsh
+        env:
+          BILISAIL_GITHUB_TOKEN: ${{ github.token }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_SIGNING_CERTIFICATE_SHA256: ${{ vars.ANDROID_SIGNING_CERTIFICATE_SHA256 }}
+        run: ./tool/build-release.ps1 -Target android-arm64 -Version '${{ steps.version.outputs.version }}'
+      - name: Build debug APK
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          version='${{ steps.version.outputs.version }}'
+          flutter build apk --debug --target-platform android-arm64 --split-per-abi \
+            --build-name '${{ steps.version.outputs.build_name }}' \
+            --build-number '${{ steps.version.outputs.build_number }}'
+          mkdir -p release-assets
+          cp "artifacts/android-arm64/release/BiliSail-${version}-android-arm64.apk" release-assets/
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk "release-assets/BiliSail-${version}-android-arm64-debug.apk"
+          ls -l release-assets
+      - name: Verify debug APK
+        shell: pwsh
+        env:
+          ANDROID_SIGNING_CERTIFICATE_SHA256: ${{ vars.ANDROID_SIGNING_CERTIFICATE_SHA256 }}
+        run: ./tool/verify-android-debug.ps1 -Apk 'release-assets/BiliSail-${{ steps.version.outputs.version }}-android-arm64-debug.apk' -Version '${{ steps.version.outputs.version }}'
+      - name: Publish debug and release APKs to GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v${RELEASE_VERSION}"
+          release_apk="release-assets/BiliSail-${RELEASE_VERSION}-android-arm64.apk"
+          debug_apk="release-assets/BiliSail-${RELEASE_VERSION}-android-arm64-debug.apk"
+          test -f "$release_apk"
+          test -f "$debug_apk"
+          notes=$(printf 'BiliSail（哔帆）Android arm64-v8a 构建。\n\n- 版本：%s\n- 正式版包名：bili.smay.bfq\n- 测试版（debug）包名：bili.smay.bfq.debug\n- 源码提交：%s\n' "$RELEASE_VERSION" "$GITHUB_SHA")
+          if gh release view "$tag" --repo "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$tag" "$release_apk" "$debug_apk" --clobber --repo "$GH_REPO"
+          else
+            gh release create "$tag" "$release_apk" "$debug_apk" --repo "$GH_REPO" \
+              --target "$GITHUB_SHA" --title "BiliSail ${RELEASE_VERSION}" --notes "$notes"
+          fi
+      - name: Remove temporary signing keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/bilisail-release.jks"
+# 二改结束

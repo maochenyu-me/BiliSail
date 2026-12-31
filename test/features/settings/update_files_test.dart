@@ -21,7 +21,7 @@ Map<String, Object> release(
 }) {
   final name = 'BiliSail-$version-$suffix';
   final tag = 'v${Uri.encodeComponent(version)}';
-  const repo = 'https://github.com/CKopoer/BiliSail/releases';
+  const repo = 'https://github.com/maochenyu-me/BiliSail/releases';
   return {
     'id': 12,
     'draft': false,
@@ -122,7 +122,7 @@ void main() {
       final url = AppUpdateLinks.viaMirror(asset.url, prefix);
       expect(
         url.toString(),
-        '${prefix}https://github.com/CKopoer/BiliSail/releases/download/v1.2.3%2B4/BiliSail-1.2.3%2B4-android-arm64.apk',
+        '${prefix}https://github.com/maochenyu-me/BiliSail/releases/download/v1.2.3%2B4/BiliSail-1.2.3%2B4-android-arm64.apk',
       );
       expect(
         allowedUpdateRedirect(

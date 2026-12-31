@@ -6,15 +6,23 @@ import re
 import xml.etree.ElementTree as ET
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-APP = "dev.bilisail.bilisail"
-MAIN = APP + ".MainActivity"
+# 二改开始：Android 正式包名改为 bili.smay.bfq，debug 包名追加 .debug；组件命名空间仍为 dev.bilisail.bilisail
+NAMESPACE = "dev.bilisail.bilisail"
+APP = "bili.smay.bfq"
+MAIN = NAMESPACE + ".MainActivity"
+IDENTITIES = {
+    (APP, "BiliSail"),
+    (APP + ".debug", "BiliSail"),
+    (APP + ".test", "BiliSail 测试版"),
+}
+# 二改结束
 PHONE = "android.intent.category.LAUNCHER"
 TV = "android.intent.category.LEANBACK_LAUNCHER"
 OPTIONAL = {
     "android.software.leanback", "android.hardware.touchscreen",
     "android.hardware.faketouch", "android.hardware.wifi",
 }
-ALIASES = {APP + ".LauncherDefault": "true", APP + ".LauncherBilibili": "false"}
+ALIASES = {NAMESPACE + ".LauncherDefault": "true", NAMESPACE + ".LauncherBilibili": "false"}
 
 
 def verify_features(optional, required):
@@ -35,10 +43,10 @@ def verify_manifest(root):
     if app is None or app.get(ANDROID + "banner") != "@drawable/tv_banner":
         raise ValueError("Missing application TV banner")
     label = app.get(ANDROID + "label")
-    if root.get("package") and (root.get("package"), label) not in {
-        (APP, "BiliSail"), (APP + ".test", "BiliSail 测试版"),
-    }:
+    # 二改开始：接受新的 Android 包名与标签组合
+    if root.get("package") and (root.get("package"), label) not in IDENTITIES:
         raise ValueError("Wrong application identity")
+    # 二改结束
     launchers = {TV: [], PHONE: []}
     for component in app:
         if component.tag not in ("activity", "activity-alias"):

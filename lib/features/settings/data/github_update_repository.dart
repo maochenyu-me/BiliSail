@@ -162,8 +162,10 @@ final class GitHubUpdateRepository implements AppUpdateRepository {
             url.hasQuery ||
             url.hasFragment ||
             url.pathSegments.length != 5 ||
+            // 二改开始：与上游解耦，仅接受本项目仓库 maochenyu-me/BiliSail 的 Release 链接
             url.pathSegments.take(4).join('/') !=
-                'CKopoer/BiliSail/releases/tag' ||
+                'maochenyu-me/BiliSail/releases/tag' ||
+            // 二改结束
             url.pathSegments.last != tag) {
           throw const FormatException();
         }
@@ -249,8 +251,10 @@ final class GitHubUpdateRepository implements AppUpdateRepository {
       final id = asset['id'];
       final size = asset['size'];
       final hash = asset['digest'];
+      // 二改开始：与上游解耦，下载地址指向本项目仓库 maochenyu-me/BiliSail
       final url =
-          'https://github.com/CKopoer/BiliSail/releases/download/${Uri.encodeComponent(tag)}/${Uri.encodeComponent(name)}';
+          'https://github.com/maochenyu-me/BiliSail/releases/download/${Uri.encodeComponent(tag)}/${Uri.encodeComponent(name)}';
+      // 二改结束
       if (id is! int ||
           id <= 0 ||
           size is! int ||

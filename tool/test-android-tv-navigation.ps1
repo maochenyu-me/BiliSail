@@ -5,7 +5,9 @@ param(
   [Parameter(Mandatory)][ValidatePattern('^emulator-[0-9]+$')][string]$DeviceId
 )
 $ErrorActionPreference = 'Stop'
-$package = 'dev.bilisail.bilisail.test'
+# 二改开始：开发测试包包名改为 bili.smay.bfq.test
+$package = 'bili.smay.bfq.test'
+# 二改结束
 
 function Invoke-TelevisionAdb([string[]]$Arguments) {
   $result = & adb -s $DeviceId @Arguments

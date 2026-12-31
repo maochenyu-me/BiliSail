@@ -1,0 +1,42 @@
+# 功能改动记录
+
+> 本项目是二改自上游（CKopoer/BiliSail）的 Flutter 多端 B 站第三方播放器，后续会合并上游更新。
+> 为方便合并，所有功能修改和 bug 修复都在改动处前后加「二改开始 / 二改结束」标注；每次改动记录在下方。
+>
+> ## 长期约束
+>
+> 1. 默认只修改安卓端；其他端（iOS、桌面、Web 等）仅在明确要求时改动。
+> 2. 以 `master` 为基底，每次改动先新建对应分支（bug 修复分支、功能分支等），不直接改 `master`。
+> 3. 遇到不确定的地方先提问，得到解答后再继续。
+> 4. 二改标注使用中文，注意 UTF-8 编码避免乱码。
+> 5. 测试分支推送后由 GitHub Actions 构建 debug 包和正式包，用户真机测试后反馈。
+
+## 2026-12-31：新增 Android arm64-v8a 构建工作流（debug + 正式包），与上游解耦
+
+### 新增功能
+
+- 新建 `.github/workflows/android-arm64-release.yml`：推送非 `master` 分支或手动 `workflow_dispatch` 触发，一次运行同时构建 Android arm64-v8a 的 debug 包和正式包，并一起发布到本仓库 GitHub Releases（tag `v<版本>`，如 `v0.0.1+1`）。同版本 Release 已存在时用 `gh release upload --clobber` 覆盖两个 APK 附件，方便反复推测试分支；手动触发可在 `master` 或测试分支上进行。
+- 正式包：包名 `bili.smay.bfq`，附件名 `BiliSail-<版本>-android-arm64.apk`（与应用内更新检查的命名匹配）。
+- debug 包：包名 `bili.smay.bfq.debug`，附件名 `BiliSail-<版本>-android-arm64-debug.apk`。
+- 两种包都使用 `maochenyume815` keystore 签名：已把 `maochenyu-me/BiliSail` 的 `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD` / `ANDROID_KEY_ALIAS` / `ANDROID_KEY_PASSWORD` 四个 secrets 和 `ANDROID_SIGNING_CERTIFICATE_SHA256` variable 更新为 `E:\keys\PiliNara\pilinara-release.jks`（alias `maochenyume815`，证书 SHA-256 `086fbbc7e162545c86ffde1593683587d3d0a5e3ca5d69c713aeccb121e08fc9`）。
+- 初始版本号改为 `0.0.1+1`（`pubspec.yaml`）。
+- 与上游解耦：应用内更新检查、关于页仓库链接、外部链接白名单从 `CKopoer/BiliSail` 改为 `maochenyu-me/BiliSail`。
+- 上游 `.github/workflows/ci.yml` 的 `push` 触发限制为仅 `master`（PR 和 `workflow_dispatch` 保留），测试分支推送时只跑新的安卓工作流。
+
+### 改动文件
+
+- `.github/workflows/android-arm64-release.yml`（新增）
+- `.github/workflows/ci.yml`
+- `android/app/build.gradle.kts`（`applicationId` 改为 `bili.smay.bfq`；`debug` buildType 追加 `.debug` 并在有签名材料时使用 release 签名；`namespace` 保持 `dev.bilisail.bilisail` 不变）
+- `android/app/src/main/kotlin/dev/bilisail/bilisail/AppUpdateHandler.kt`（更新安装资格包名改为 `bili.smay.bfq`）
+- `android/app/src/main/kotlin/dev/bilisail/bilisail/MainActivity.kt`、`HdrVideoSurfaces.kt`（开发测试包包名改为 `bili.smay.bfq.test`）
+- `lib/features/settings/domain/app_update.dart`（仓库/Release/API 地址改为 `maochenyu-me/BiliSail`）
+- `lib/features/settings/data/github_update_repository.dart`（Release 链接校验与下载地址改为 `maochenyu-me/BiliSail`）
+- `lib/core/platform/external_links.dart`（GitHub 仓库链接白名单改为 `maochenyu-me/BiliSail`）
+- `test/features/settings/app_update_test.dart`、`test/features/settings/update_files_test.dart`（同步新仓库地址，并验证上游仓库链接不再被接受）
+- `pubspec.yaml`（版本 `0.0.1+1`）
+- `tool/android-version.ps1`（新增 `$AndroidApplicationId` / `$AndroidDebugApplicationId`，抽出 `Get-AndroidAapt`，新增 debug 包 badging 校验）
+- `tool/verify-android-debug.ps1`（新增，校验 debug 包包名、版本、ABI 与签名证书）
+- `tool/android-development.ps1`、`tool/test-android-development.ps1`、`tool/test-android-media-notification.ps1`、`tool/test-android-tv-navigation.ps1`、`tool/test-mini-player.ps1`、`tool/test-android-version.ps1`（测试包名同步为 `bili.smay.bfq.test`）
+- `tool/verify_android_tv_manifest.py`（组件命名空间保持 `dev.bilisail.bilisail`，接受新的包名与标签组合）
+- `gongneng.md`（本记录）

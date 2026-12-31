@@ -5,13 +5,18 @@ import '../../../domain/update_package.dart';
 export '../../../domain/update_package.dart';
 
 final class AppUpdateLinks {
-  static final repository = Uri.https('github.com', '/CKopoer/BiliSail');
-  static final releases = Uri.https('github.com', '/CKopoer/BiliSail/releases');
+  // 二改开始：与上游解耦，更新检查与仓库链接指向本项目仓库 maochenyu-me/BiliSail
+  static final repository = Uri.https('github.com', '/maochenyu-me/BiliSail');
+  static final releases = Uri.https(
+    'github.com',
+    '/maochenyu-me/BiliSail/releases',
+  );
   static final releaseApi = Uri.https(
     'api.github.com',
-    '/repos/CKopoer/BiliSail/releases',
+    '/repos/maochenyu-me/BiliSail/releases',
     {'per_page': '100'},
   );
+  // 二改结束
 
   static Uri viaMirror(Uri original, String source) {
     final prefix = normalizeUpdateMirror(source);

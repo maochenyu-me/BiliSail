@@ -36,12 +36,14 @@ bool isAllowedExternalLink(Uri uri) {
   }.contains(uri.host)) {
     return true;
   }
+  // 二改开始：与上游解耦，允许打开的项目仓库链接改为 maochenyu-me/BiliSail
   return uri.host == 'github.com' &&
       !uri.hasQuery &&
       !uri.hasFragment &&
-      (uri.path == '/CKopoer/BiliSail' ||
-          uri.path == '/CKopoer/BiliSail/releases' ||
+      (uri.path == '/maochenyu-me/BiliSail' ||
+          uri.path == '/maochenyu-me/BiliSail/releases' ||
           (uri.pathSegments.length == 5 &&
               uri.pathSegments.take(4).join('/') ==
-                  'CKopoer/BiliSail/releases/tag'));
+                  'maochenyu-me/BiliSail/releases/tag'));
+  // 二改结束
 }

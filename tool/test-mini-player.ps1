@@ -36,7 +36,9 @@ try {
     New-Item -ItemType Directory -Force -Path (Split-Path $fixture) | Out-Null
     Copy-Item -LiteralPath 'build/app/outputs/flutter-apk/app-arm64-v8a-profile.apk' -Destination $fixture
     Install-AndroidDevelopmentApk $DeviceId $fixture 'Profile'
-    $mediaDirectory = '/sdcard/Android/data/dev.bilisail.bilisail.test/files/mini-player'
+    # 二改开始：开发测试包包名改为 bili.smay.bfq.test（组件命名空间不变）
+    $mediaDirectory = '/sdcard/Android/data/bili.smay.bfq.test/files/mini-player'
+    # 二改结束
     Invoke-MiniValidation adb @('-s', $DeviceId, 'shell', 'mkdir', '-p', $mediaDirectory)
     Invoke-MiniValidation adb @('-s', $DeviceId, 'push', 'test/fixtures/media/video.mp4', "$mediaDirectory/video.mp4")
     Invoke-MiniValidation adb @('-s', $DeviceId, 'push', 'test/fixtures/media/audio.m4a', "$mediaDirectory/audio.m4a")
@@ -45,9 +47,11 @@ try {
       $expires = [DateTime]::UtcNow.AddSeconds(100)
       while ([DateTime]::UtcNow -lt $expires) {
         $activities = & adb -s $targetDevice shell dumpsys activity activities
-        if ($activities -match 'type=standard mode=pinned.*dev\.bilisail\.bilisail\.test|dev\.bilisail\.bilisail\.test.*mode=pinned') {
+        # 二改开始：开发测试包包名改为 bili.smay.bfq.test（组件命名空间不变）
+        if ($activities -match 'type=standard mode=pinned.*bili\.smay\.bfq\.test|bili\.smay\.bfq\.test.*mode=pinned') {
           Start-Sleep -Seconds 2
-          & adb -s $targetDevice shell am start -n 'dev.bilisail.bilisail.test/dev.bilisail.bilisail.MainActivity'
+          & adb -s $targetDevice shell am start -n 'bili.smay.bfq.test/dev.bilisail.bilisail.MainActivity'
+        # 二改结束
           return
         }
         Start-Sleep -Milliseconds 400

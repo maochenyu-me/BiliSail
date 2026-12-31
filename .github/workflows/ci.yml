@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: ['**', '!dependabot/**']
+    # 二改开始：测试分支只跑 android-arm64-release.yml；上游全平台 CI 仅由 master 推送和 PR 触发
+    branches: [master]
+    # 二改结束
     paths-ignore:
       - 'site/**'
   pull_request:

@@ -56,9 +56,11 @@ internal class HdrVideoSurfaces : FlutterPlugin, ActivityAware, FlutterEngine.En
     }
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
-        if (binding.applicationContext.packageName == "dev.bilisail.bilisail.test") {
+        // 二改开始：开发测试包包名改为 bili.smay.bfq.test
+        if (binding.applicationContext.packageName == "bili.smay.bfq.test") {
             benchmark = SurfaceBenchmarkViews(binding.flutterEngine, outputs) { activity as? MainActivity }
         }
+        // 二改结束
         dolbyPlayers = AndroidDolbyPlayers(binding.applicationContext, binding.binaryMessenger,
             createOutput = { width, height -> Output(width, height, decoder = true).also { outputs[it.reference] = it } },
             releaseOutput = { id -> outputs.remove(id)?.close() },
