@@ -58,7 +58,13 @@ final class SqliteSearchDiscoveryRepository
       requests.run(
         (context) async => [
           for (final item in await client.trending(context: context))
-            SearchTrend(keyword: item.keyword, label: item.label),
+            // 二改开始：搜索页热搜增强
+            SearchTrend(
+              keyword: item.keyword,
+              label: item.label,
+              badge: item.badge,
+            ),
+          // 二改结束
         ],
         cancellation: cancellation,
       );

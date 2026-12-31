@@ -14,6 +14,12 @@ final searchHistoryScopeProvider = Provider<String>((ref) => 'guest');
 final searchHistoryRecordingProvider = Provider<bool>((ref) => true);
 final searchHistoryRecordingWriterProvider =
     Provider<Future<void> Function(bool)?>((ref) => null);
+// 二改开始：搜索页热搜增强
+final searchTrendingFirstProvider = Provider<bool>((ref) => false);
+final searchTrendingHiddenProvider = Provider<bool>((ref) => false);
+final searchTrendingHiddenWriterProvider =
+    Provider<Future<void> Function(bool)?>((ref) => null);
+// 二改结束
 final searchSuggestionsProvider = FutureProvider.autoDispose
     .family<List<String>, String>((ref, query) async {
       ref.watch(searchHistoryScopeProvider);
@@ -162,7 +168,9 @@ final class SearchDiscoveryController extends Notifier<SearchDiscoveryState> {
         state = SearchDiscoveryState(
           history: state.history,
           historyError: state.historyError,
-          trending: AsyncData(List.unmodifiable(result.take(10))),
+          // 二改开始：搜索页热搜增强
+          trending: AsyncData(List.unmodifiable(result)),
+          // 二改结束
         );
       } catch (error, stack) {
         if (!_current(generation) || request.isCancelled) return;

@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../application/search_discovery_controller.dart';
+// 二改开始：搜索页热搜增强
+import 'search_trending_page.dart';
+// 二改结束
 import '../../../core/presentation/television_scope.dart';
 import '../../../core/presentation/workspace_activity.dart';
 import '../../../shared/ui/full_text_tooltip.dart';
@@ -49,6 +52,12 @@ final class _SearchDiscoveryPanelState
   bool _expanded = false;
   bool _savingRecording = false;
   bool _recordingError = false;
+  // 二改开始：搜索页热搜增强
+  bool _refreshingTrending = false;
+  bool _savingTrendingHidden = false;
+  bool _trendingHiddenError = false;
+  bool? _fallbackTrendingHidden;
+  // 二改结束
 
   Future<void> _clearHistory() async {
     final scope = ref.read(searchHistoryScopeProvider);
@@ -96,6 +105,68 @@ final class _SearchDiscoveryPanelState
     }
   }
 
+  // 二改开始：搜索页热搜增强
+  Future<void> _refreshTrending() async {
+    if (_refreshingTrending) return;
+    setState(() => _refreshingTrending = true);
+    try {
+      await ref
+          .read(searchDiscoveryControllerProvider.notifier)
+          .loadTrending(force: true);
+    } finally {
+      if (mounted) setState(() => _refreshingTrending = false);
+    }
+  }
+
+  Future<void> _setTrendingHidden(bool hidden) async {
+    final save = ref.read(searchTrendingHiddenWriterProvider);
+    if (save == null) {
+      setState(() {
+        _fallbackTrendingHidden = hidden;
+        _trendingHiddenError = false;
+      });
+      return;
+    }
+    if (_savingTrendingHidden) return;
+    setState(() {
+      _savingTrendingHidden = true;
+      _trendingHiddenError = false;
+    });
+    try {
+      await save(hidden);
+    } catch (_) {
+      if (mounted) setState(() => _trendingHiddenError = true);
+    } finally {
+      if (mounted) setState(() => _savingTrendingHidden = false);
+    }
+  }
+
+  Future<void> _openTrending() async {
+    final keyword = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => const SearchTrendingPage()),
+    );
+    if (!mounted || keyword == null) return;
+    widget.onSearch(keyword);
+  }
+
+  Widget _trendingAction({
+    required String label,
+    required Widget icon,
+    VoidCallback? onPressed,
+  }) => Tooltip(
+    message: label,
+    child: Semantics(
+      button: true,
+      label: label,
+      child: IconButton(
+        visualDensity: VisualDensity.compact,
+        onPressed: onPressed,
+        icon: icon,
+      ),
+    ),
+  );
+  // 二改结束
+
   @override
   void initState() {
     super.initState();
@@ -130,101 +201,146 @@ final class _SearchDiscoveryPanelState
     final controller = ref.read(searchDiscoveryControllerProvider.notifier);
     final theme = Theme.of(context);
     final history = _expanded ? state.history : state.history.take(10);
-    return SingleChildScrollView(
-      key: const ValueKey('search-discovery-panel'),
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        16 + MediaQuery.paddingOf(context).bottom,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    // 二改开始：搜索页热搜增强
+    final trendingFirst = ref.watch(searchTrendingFirstProvider);
+    final bool trendingHidden =
+        _fallbackTrendingHidden ?? ref.watch(searchTrendingHiddenProvider);
+    final trendingLoading = _refreshingTrending || state.trending.isLoading;
+    final historySection = <Widget>[
+      Row(
         children: [
-          Row(
+          Expanded(child: Text('搜索历史', style: theme.textTheme.titleSmall)),
+          TextButton(
+            onPressed: state.history.isEmpty && !state.historyError
+                ? null
+                : _clearHistory,
+            child: const Text('清空'),
+          ),
+        ],
+      ),
+      if (ref.watch(searchHistoryRecordingWriterProvider) != null)
+        Row(
+          children: [
+            const Expanded(child: Text('记录搜索历史')),
+            Switch.adaptive(
+              key: const ValueKey('search-history-recording'),
+              value: ref.watch(searchHistoryRecordingProvider),
+              onChanged: _savingRecording
+                  ? null
+                  : (value) => unawaited(_setRecording(value)),
+            ),
+          ],
+        ),
+      if (!ref.watch(searchHistoryRecordingProvider))
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('已关闭历史记录，新搜索不会保存'),
+        ),
+      if (_recordingError) const Text('搜索历史设置保存失败，请重试'),
+      if (state.historyError)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 8),
+          child: Text('搜索历史读写失败，请稍后重试'),
+        ),
+      if (state.history.isEmpty && !state.historyError)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text('暂无搜索历史', style: theme.textTheme.bodySmall),
+        ),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final query in history)
+            SearchHistoryChip(
+              key: ValueKey(('search-history', query)),
+              query: query,
+              onSearch: () => widget.onSearch(query),
+              onDelete: () => unawaited(controller.removeHistory(query)),
+            ),
+        ],
+      ),
+      if (state.history.length > 10)
+        Align(
+          child: TextButton.icon(
+            onPressed: () => setState(() => _expanded = !_expanded),
+            label: Text(_expanded ? '收起' : '展开更多'),
+            icon: Icon(
+              _expanded ? Icons.expand_less : Icons.expand_more,
+              size: 16,
+            ),
+            iconAlignment: IconAlignment.end,
+          ),
+        ),
+    ];
+    final trendingSection = <Widget>[
+      Row(
+        children: [
+          Expanded(child: Text('热搜', style: theme.textTheme.titleSmall)),
+          if (!trendingHidden) ...[
+            _trendingAction(
+              label: '展开全部热搜',
+              icon: const Icon(Icons.chevron_right),
+              onPressed: () => unawaited(_openTrending()),
+            ),
+            _trendingAction(
+              label: '刷新热搜',
+              icon: trendingLoading
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh),
+              onPressed: trendingLoading
+                  ? null
+                  : () => unawaited(_refreshTrending()),
+            ),
+            _trendingAction(
+              label: '隐藏热搜',
+              icon: const Icon(Icons.visibility_off),
+              onPressed: _savingTrendingHidden
+                  ? null
+                  : () => unawaited(_setTrendingHidden(true)),
+            ),
+          ] else
+            _trendingAction(
+              label: '显示热搜',
+              icon: const Icon(Icons.visibility),
+              onPressed: _savingTrendingHidden
+                  ? null
+                  : () => unawaited(_setTrendingHidden(false)),
+            ),
+        ],
+      ),
+      if (_trendingHiddenError)
+        const Padding(
+          padding: EdgeInsets.only(bottom: 4),
+          child: Text('热搜设置保存失败，请重试'),
+        ),
+      const SizedBox(height: 8),
+      if (trendingHidden)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: Text('已隐藏热搜'),
+        )
+      else
+        state.trending.when(
+          loading: () => const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          ),
+          error: (_, _) => Row(
             children: [
-              Expanded(child: Text('搜索历史', style: theme.textTheme.titleSmall)),
+              const Expanded(child: Text('热搜暂时无法加载')),
               TextButton(
-                onPressed: state.history.isEmpty && !state.historyError
-                    ? null
-                    : _clearHistory,
-                child: const Text('清空'),
+                onPressed: () => unawaited(_refreshTrending()),
+                child: const Text('重试'),
               ),
             ],
           ),
-          if (ref.watch(searchHistoryRecordingWriterProvider) != null)
-            Row(
-              children: [
-                const Expanded(child: Text('记录搜索历史')),
-                Switch.adaptive(
-                  key: const ValueKey('search-history-recording'),
-                  value: ref.watch(searchHistoryRecordingProvider),
-                  onChanged: _savingRecording
-                      ? null
-                      : (value) => unawaited(_setRecording(value)),
-                ),
-              ],
-            ),
-          if (!ref.watch(searchHistoryRecordingProvider))
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text('已关闭历史记录，新搜索不会保存'),
-            ),
-          if (_recordingError) const Text('搜索历史设置保存失败，请重试'),
-          if (state.historyError)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: Text('搜索历史读写失败，请稍后重试'),
-            ),
-          if (state.history.isEmpty && !state.historyError)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('暂无搜索历史', style: theme.textTheme.bodySmall),
-            ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final query in history)
-                SearchHistoryChip(
-                  key: ValueKey(('search-history', query)),
-                  query: query,
-                  onSearch: () => widget.onSearch(query),
-                  onDelete: () => unawaited(controller.removeHistory(query)),
-                ),
-            ],
-          ),
-          if (state.history.length > 10)
-            Align(
-              child: TextButton.icon(
-                onPressed: () => setState(() => _expanded = !_expanded),
-                label: Text(_expanded ? '收起' : '展开更多'),
-                icon: Icon(
-                  _expanded ? Icons.expand_less : Icons.expand_more,
-                  size: 16,
-                ),
-                iconAlignment: IconAlignment.end,
-              ),
-            ),
-          const SizedBox(height: 20),
-          Text('热搜', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          state.trending.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.all(24),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            ),
-            error: (_, _) => Row(
-              children: [
-                const Expanded(child: Text('热搜暂时无法加载')),
-                TextButton(
-                  onPressed: () =>
-                      unawaited(controller.loadTrending(force: true)),
-                  child: const Text('重试'),
-                ),
-              ],
-            ),
-            data: (items) => items.isEmpty
+          data: (allItems) {
+            final items = allItems.take(10).toList(growable: false);
+            return items.isEmpty
                 ? const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: Text('暂无热搜'),
@@ -291,6 +407,13 @@ final class _SearchDiscoveryPanelState
                                                             .ellipsis,
                                                       ),
                                                     ),
+                                                    if (item.badge
+                                                        case final badge?) ...[
+                                                      const SizedBox(width: 6),
+                                                      SearchTrendBadge(
+                                                        badge: badge,
+                                                      ),
+                                                    ],
                                                   ],
                                                 ),
                                               ),
@@ -304,8 +427,33 @@ final class _SearchDiscoveryPanelState
                         ],
                       );
                     },
-                  ),
-          ),
+                  );
+          },
+        ),
+    ];
+    // 二改结束
+    return SingleChildScrollView(
+      key: const ValueKey('search-discovery-panel'),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // 二改开始：搜索页热搜增强
+          if (trendingFirst) ...[
+            ...trendingSection,
+            const SizedBox(height: 20),
+            ...historySection,
+          ] else ...[
+            ...historySection,
+            const SizedBox(height: 20),
+            ...trendingSection,
+          ],
+          // 二改结束
         ],
       ),
     );

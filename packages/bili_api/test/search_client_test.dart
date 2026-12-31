@@ -178,10 +178,18 @@ void main() {
     () async {
       final transport = _Transport((uri) {
         expect(uri.path, '/x/v2/search/trending/ranking');
-        expect(uri.queryParameters, {'limit': '10'});
+        // 二改开始：搜索页热搜增强
+        expect(uri.queryParameters, {'limit': '30'});
+        // 二改结束
         return {
           'list': [
-            {'keyword': '真实词', 'show_name': '展示词'},
+            // 二改开始：搜索页热搜增强
+            {
+              'keyword': '真实词',
+              'show_name': '展示词',
+              'icon': 'https://i0.hdslb.com/lrx9rnKo24.png',
+            },
+            // 二改结束
             {'keyword': '真实词'},
             {'keyword': ''},
             {'keyword': '后备'},
@@ -192,7 +200,10 @@ void main() {
       final result = await SearchClient(
         BiliApiClient(transport: transport),
       ).trending();
-      expect(result.length, 10);
+      // 二改开始：搜索页热搜增强
+      expect(result.length, 28);
+      expect(result.first.badge, '热');
+      // 二改结束
       expect(result.first.keyword, '真实词');
       expect(result.first.label, '展示词');
       expect(result[1].label, '后备');

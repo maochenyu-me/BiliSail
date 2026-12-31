@@ -212,6 +212,10 @@ final class AppSettings {
     this.systemFontFamily = '',
     this.cacheImages = true,
     this.recordSearchHistory = true,
+    // 二改开始：搜索页热搜增强
+    this.searchTrendingFirst = false,
+    this.searchTrendingHidden = false,
+    // 二改结束
     this.checkPrereleaseUpdates = false,
     this.updateMirror = '',
     this.wheelDampingRatio = 1.3,
@@ -381,6 +385,10 @@ final class AppSettings {
        systemFontFamily = '',
        cacheImages = true,
        recordSearchHistory = true,
+       // 二改开始：搜索页热搜增强
+       searchTrendingFirst = false,
+       searchTrendingHidden = false,
+       // 二改结束
        checkPrereleaseUpdates = false,
        updateMirror = '',
        wheelDampingRatio = 1.3,
@@ -502,6 +510,10 @@ final class AppSettings {
   String? get fontFamily => font.resolveFamily(systemFontFamily);
   final bool cacheImages;
   final bool recordSearchHistory;
+  // 二改开始：搜索页热搜增强
+  final bool searchTrendingFirst;
+  final bool searchTrendingHidden;
+  // 二改结束
   final bool checkPrereleaseUpdates;
   final String updateMirror;
 
@@ -698,6 +710,10 @@ final class AppSettings {
     String? systemFontFamily,
     bool? cacheImages,
     bool? recordSearchHistory,
+    // 二改开始：搜索页热搜增强
+    bool? searchTrendingFirst,
+    bool? searchTrendingHidden,
+    // 二改结束
     bool? checkPrereleaseUpdates,
     String? updateMirror,
     double? wheelDampingRatio,
@@ -830,6 +846,10 @@ final class AppSettings {
     systemFontFamily: systemFontFamily ?? this.systemFontFamily,
     cacheImages: cacheImages ?? this.cacheImages,
     recordSearchHistory: recordSearchHistory ?? this.recordSearchHistory,
+    // 二改开始：搜索页热搜增强
+    searchTrendingFirst: searchTrendingFirst ?? this.searchTrendingFirst,
+    searchTrendingHidden: searchTrendingHidden ?? this.searchTrendingHidden,
+    // 二改结束
     checkPrereleaseUpdates:
         checkPrereleaseUpdates ?? this.checkPrereleaseUpdates,
     updateMirror: updateMirror ?? this.updateMirror,

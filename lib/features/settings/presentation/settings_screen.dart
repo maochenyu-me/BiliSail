@@ -1083,6 +1083,16 @@ final class _SettingsCategoryPageState
           '悬停或长按视频标题、搜索词等文字时，显示完整内容。',
         ),
       ]),
+      // 二改开始：搜索页热搜增强
+      SettingsGroup('搜索页', [
+        _toggle(
+          '搜索页热搜置顶',
+          s.searchTrendingFirst,
+          controller.setSearchTrendingFirst,
+          '开启后，搜索页将「热搜」显示在「搜索历史」上方；关闭后保持搜索历史在上方。',
+        ),
+      ]),
+      // 二改结束
       SettingsGroup('屏幕与方向', [
         _choices('应用方向', s.orientation, const {
           AppOrientationPreference.automatic: '自动',

@@ -63,7 +63,9 @@ class SqliteSettingsRepository
   });
 
   static const _snapshotKey = 'preferences.v1';
-  static const _snapshotVersion = 103;
+  // 二改开始：搜索页热搜增强
+  static const _snapshotVersion = 104;
+  // 二改结束
   static const _firstNeutralThemeVersion = 97;
   static const _firstMobileQualityVersion = 87;
   static const _firstDouyinSnapshotVersion = 62;
@@ -259,6 +261,10 @@ class SqliteSettingsRepository
       closeTabOnDoubleClick: boolean('closeTabOnDoubleClick', false),
       cacheImages: boolean('cacheImages', true),
       recordSearchHistory: boolean('recordSearchHistory', true),
+      // 二改开始：搜索页热搜增强
+      searchTrendingFirst: boolean('searchTrendingFirst', false),
+      searchTrendingHidden: boolean('searchTrendingHidden', false),
+      // 二改结束
       checkPrereleaseUpdates: boolean('checkPrereleaseUpdates', false),
       updateMirror: normalizeUpdateMirror(decoded['updateMirror']) ?? '',
       wheelDampingRatio: number('wheelDampingRatio', 1.3),
@@ -619,6 +625,10 @@ class SqliteSettingsRepository
         'playbackTabLimit': value.playbackTabLimit,
         'cacheImages': value.cacheImages,
         'recordSearchHistory': value.recordSearchHistory,
+        // 二改开始：搜索页热搜增强
+        'searchTrendingFirst': value.searchTrendingFirst,
+        'searchTrendingHidden': value.searchTrendingHidden,
+        // 二改结束
         'checkPrereleaseUpdates': value.checkPrereleaseUpdates,
         'updateMirror': normalizeUpdateMirror(value.updateMirror) ?? '',
         'wheelDampingRatio': value.wheelDampingRatio,

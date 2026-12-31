@@ -333,6 +333,12 @@ final class SettingsController extends AsyncNotifier<AppSettings> {
       update((current) => current.copyWith(cacheImages: value));
   Future<void> setRecordSearchHistory(bool value) =>
       update((current) => current.copyWith(recordSearchHistory: value));
+  // 二改开始：搜索页热搜增强
+  Future<void> setSearchTrendingFirst(bool value) =>
+      update((current) => current.copyWith(searchTrendingFirst: value));
+  Future<void> setSearchTrendingHidden(bool value) =>
+      update((current) => current.copyWith(searchTrendingHidden: value));
+  // 二改结束
   Future<void> setCheckPrereleaseUpdates(bool value) =>
       update((current) => current.copyWith(checkPrereleaseUpdates: value));
   Future<void> setUpdateMirror(String value) =>

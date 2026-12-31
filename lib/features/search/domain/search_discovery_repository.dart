@@ -1,10 +1,13 @@
 import '../../../domain/request_cancellation.dart';
 
+// 二改开始：搜索页热搜增强
 final class SearchTrend {
-  const SearchTrend({required this.keyword, required this.label});
+  const SearchTrend({required this.keyword, required this.label, this.badge});
   final String keyword;
   final String label;
+  final String? badge;
 }
+// 二改结束
 
 abstract interface class SearchDiscoveryRepository {
   Future<List<String>> loadHistory(String scope);

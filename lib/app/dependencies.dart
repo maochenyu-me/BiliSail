@@ -856,6 +856,28 @@ class AppDependencies {
                   .read(settingsControllerProvider.notifier)
                   .setRecordSearchHistory(enabled),
         ),
+        // 二改开始：搜索页热搜增强
+        searchTrendingFirstProvider.overrideWith(
+          (ref) => ref.watch(
+            settingsControllerProvider.select(
+              (state) => state.asData?.value.searchTrendingFirst ?? false,
+            ),
+          ),
+        ),
+        searchTrendingHiddenProvider.overrideWith(
+          (ref) => ref.watch(
+            settingsControllerProvider.select(
+              (state) => state.asData?.value.searchTrendingHidden ?? false,
+            ),
+          ),
+        ),
+        searchTrendingHiddenWriterProvider.overrideWith(
+          (ref) =>
+              (hidden) => ref
+                  .read(settingsControllerProvider.notifier)
+                  .setSearchTrendingHidden(hidden),
+        ),
+        // 二改结束
         searchDiscoveryRepositoryProvider.overrideWithValue(
           SqliteSearchDiscoveryRepository(
             database,

@@ -2,11 +2,18 @@ import '../models.dart';
 
 enum ApiSearchType { all, video, bangumi, film, live, article, user }
 
+// 二改开始：搜索页热搜增强
 final class ApiSearchTrend {
-  const ApiSearchTrend({required this.keyword, required this.label});
+  const ApiSearchTrend({
+    required this.keyword,
+    required this.label,
+    this.badge,
+  });
   final String keyword;
   final String label;
+  final String? badge;
 }
+// 二改结束
 
 final class ApiSearchPage {
   ApiSearchPage({

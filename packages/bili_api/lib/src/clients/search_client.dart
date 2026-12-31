@@ -44,9 +44,10 @@ final class SearchClient {
   }
 
   Future<List<ApiSearchTrend>> trending({ApiRequestContext? context}) async {
+    // 二改开始：搜索页热搜增强
     final data = await api.requestJson(
       Uri.https('api.bilibili.com', '/x/v2/search/trending/ranking', {
-        'limit': '10',
+        'limit': '30',
       }),
       'search_trending',
       context: context,
@@ -66,12 +67,22 @@ final class SearchClient {
         ApiSearchTrend(
           keyword: keyword,
           label: label.isEmpty ? keyword : label,
+          badge: _trendBadge(_clean(item['icon'])),
         ),
       );
-      if (result.length == 10) break;
     }
     return List.unmodifiable(result);
   }
+
+  static String? _trendBadge(String icon) {
+    if (icon.isEmpty) return null;
+    final lower = icon.toLowerCase();
+    if (lower.contains('lrx9rnko24')) return '热';
+    if (lower.contains('cf580185')) return '新';
+    if (lower.contains('eeuqb')) return '梗';
+    return null;
+  }
+  // 二改结束
 
   static const _types = {
     ApiSearchType.video: 'video',

@@ -31,6 +31,39 @@ void main() {
       expect(settings.wheelDampingRatio, .75);
     }
   });
+  // 二改开始：搜索页热搜增强
+  test('search page trending settings default off and copy independently', () {
+    for (final settings in [AppSettings(), const AppSettings.defaults()]) {
+      expect(settings.searchTrendingFirst, isFalse);
+      expect(settings.searchTrendingHidden, isFalse);
+    }
+    final changed = const AppSettings.defaults().copyWith(
+      searchTrendingFirst: true,
+      searchTrendingHidden: true,
+    );
+    expect(changed.searchTrendingFirst, isTrue);
+    expect(changed.searchTrendingHidden, isTrue);
+    expect(
+      changed.normalized().copyWith(autoPlay: false).searchTrendingFirst,
+      isTrue,
+    );
+    expect(
+      changed.normalized().copyWith(autoPlay: false).searchTrendingHidden,
+      isTrue,
+    );
+    expect(
+      changed.copyWith(searchTrendingFirst: false).searchTrendingHidden,
+      isTrue,
+    );
+    expect(
+      const AppSettings.defaults()
+          .copyWith(theme: AppThemePreference.dark)
+          .normalized()
+          .searchTrendingFirst,
+      isFalse,
+    );
+  });
+  // 二改结束
   test('wheel animation defaults to spring and preserves explicit modes', () {
     expect(AppSettings().wheelScrollAnimation, WheelScrollAnimation.spring);
     expect(

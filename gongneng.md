@@ -92,4 +92,43 @@
 - `.github/workflows/ci.yml`
 - `tool/ci-build-plan.ps1`
 - `tool/test-ci-build-plan.ps1`
+
+## 2026-12-31：搜索页新增热搜置顶开关与热搜操作增强
+
+### 新增功能
+
+- 设置页「外观与显示」新增「搜索页」分组及「搜索页热搜置顶」开关，默认关闭；开启后 `SearchDiscoveryPanel` 将「热搜」显示在「搜索历史」上方，关闭时保持搜索历史在上方。设置项写入 `preferences.v1` 快照（版本升至 104），旧快照缺失或非法值按默认关闭处理。
+- 搜索页「热搜」标题行右侧新增三个图标按钮（均带 tooltip 与语义标签）：展开全部热搜（`Icons.chevron_right`）、刷新热搜（`Icons.refresh`）、隐藏热搜（`Icons.visibility_off`）。刷新调用 `loadTrending(force: true)`，刷新中显示加载状态并防重复触发。
+- 新增全屏「bilibili 热搜」页面：顶部返回箭头、标题与刷新按钮，渐变搜索横幅占位，展示 `loadTrending` 完整榜单（controller 不再截断为 10 条，搜索页紧凑列表仍显示前 10 条），前 3 名高亮，支持新/热/梗角标，点击词条直接返回并搜索；`SearchClient.trending` 请求上限提升至 30 并解析角标。
+- 隐藏热搜后列表收起并显示「已隐藏热搜」，标题行保留眼睛按钮（图标变为 `Icons.visibility`，tooltip「显示热搜」），再次点击恢复；隐藏状态持久化到设置快照，默认显示，重进页面或重启保持。
+
+### 验证记录（2026-12-31）
+
+- `flutter analyze --no-pub` 变更相关文件：无问题。
+- `dart analyze lib test/search_client_test.dart`（`packages/bili_api`）：无问题。
+- `flutter test --no-pub test/features/search`：全部通过（98 项）。
+- `flutter test --no-pub test/features/settings`：全部通过（533 项）。
+- `dart test test/search_client_test.dart`（`packages/bili_api`）：全部通过（16 项）。
+- 新增 `search_discovery_panel_test.dart` 覆盖板块顺序互换、三个按钮 tooltip/语义标签、展开完整榜单并点击搜索、强制刷新加载与防重复、隐藏/恢复与持久化初始状态；同步更新设置默认值、快照版本、SQLite 读写、控制器回滚/重置与全量榜单保留测试。
+
+### 改动文件
+
+- `lib/features/settings/domain/app_settings.dart`
+- `lib/features/settings/data/sqlite_settings_repository.dart`
+- `lib/features/settings/application/settings_controller.dart`
+- `lib/features/settings/presentation/settings_screen.dart`
+- `lib/app/dependencies.dart`
+- `lib/features/search/application/search_discovery_controller.dart`
+- `lib/features/search/domain/search_discovery_repository.dart`
+- `lib/features/search/data/search_discovery_repository.dart`
+- `lib/features/search/presentation/search_discovery_panel.dart`
+- `lib/features/search/presentation/search_trending_page.dart`（新增）
+- `packages/bili_api/lib/src/clients/search_client.dart`
+- `packages/bili_api/lib/src/models/search_models.dart`
+- `packages/bili_api/test/search_client_test.dart`
+- `test/support/settings_snapshot.dart`
+- `test/features/settings/app_settings_test.dart`
+- `test/features/search/search_history_settings_test.dart`
+- `test/features/search/search_discovery_test.dart`
+- `test/features/search/search_discovery_panel_test.dart`（新增）
 - `gongneng.md`（本记录）

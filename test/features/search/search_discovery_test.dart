@@ -221,6 +221,38 @@ void main() {
     expect(repository.trendCalls, 2);
   });
 
+  // 二改开始：搜索页热搜增强
+  test('trending keeps the complete ranking beyond ten items', () async {
+    final repository = _Repository()
+      ..trends = [
+        for (var i = 0; i < 15; i++)
+          SearchTrend(
+            keyword: '词$i',
+            label: '展示$i',
+            badge: i == 0 ? '热' : (i == 1 ? '新' : null),
+          ),
+      ];
+    final container = ProviderContainer(
+      overrides: [
+        searchDiscoveryRepositoryProvider.overrideWithValue(repository),
+      ],
+    );
+    addTearDown(container.dispose);
+    final controller = container.read(
+      searchDiscoveryControllerProvider.notifier,
+    );
+    await controller.loadTrending();
+    final trends = container
+        .read(searchDiscoveryControllerProvider)
+        .trending
+        .requireValue;
+    expect(trends.length, 15);
+    expect(trends.first.badge, '热');
+    expect(trends[1].badge, '新');
+    expect(trends.last.keyword, '词14');
+  });
+  // 二改结束
+
   test('failed history read cannot silently overwrite saved terms', () async {
     final repository = _Repository()..failLoad = true;
     await repository.memory.saveHistory('guest', ['原有历史']);
@@ -255,6 +287,9 @@ final class _Repository implements SearchDiscoveryRepository {
       delayed = false,
       failLoad = false;
   int trendCalls = 0;
+  // 二改开始：搜索页热搜增强
+  List<SearchTrend>? trends;
+  // 二改结束
   RequestCancellation? cancellation;
   final oldHistory = Completer<List<String>>();
   final oldTrending = Completer<List<SearchTrend>>();
@@ -286,6 +321,8 @@ final class _Repository implements SearchDiscoveryRepository {
     trendCalls++;
     if (delayed) return oldTrending.future;
     if (failTrending) throw StateError('offline');
-    return [const SearchTrend(keyword: '真实关键词', label: '展示标题')];
+    // 二改开始：搜索页热搜增强
+    return trends ?? [const SearchTrend(keyword: '真实关键词', label: '展示标题')];
+    // 二改结束
   }
 }
