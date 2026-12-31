@@ -1230,6 +1230,29 @@ const _baseEntries = <SettingsSearchEntry>[
     keywords: '更新 下载源 镜像 mirror',
     fallbackId: 'about.checkUpdate',
   ),
+  // 二改开始：设置配置的备份与导入导出
+  SettingsSearchEntry(
+    id: 'about.backup',
+    category: SettingsCategory.about,
+    group: '备份与迁移',
+    title: '备份当前设置',
+    keywords: '备份 恢复 删除 快照 迁移 配置 设置',
+  ),
+  SettingsSearchEntry(
+    id: 'about.exportSettings',
+    category: SettingsCategory.about,
+    group: '备份与迁移',
+    title: '导出配置',
+    keywords: '导出 配置 设置 JSON 文件 下载 保存 迁移',
+  ),
+  SettingsSearchEntry(
+    id: 'about.importSettings',
+    category: SettingsCategory.about,
+    group: '备份与迁移',
+    title: '导入配置',
+    keywords: '导入 配置 设置 JSON 文件 恢复 覆盖 迁移',
+  ),
+  // 二改结束
 ];
 
 final List<SettingsSearchEntry> settingsSearchEntries = List.unmodifiable([

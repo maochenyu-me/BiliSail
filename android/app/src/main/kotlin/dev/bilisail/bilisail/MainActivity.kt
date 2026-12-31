@@ -26,6 +26,9 @@ class MainActivity : AudioServiceActivity() {
     private var downloadStorage: DownloadStorageHandler? = null
     private var imageExport: ImageExportHandler? = null
     private var logExport: LogExportHandler? = null
+    // 二改开始：设置配置的备份与导入导出
+    private var settingsExport: SettingsExportHandler? = null
+    // 二改结束
     private var windowBrightness: WindowBrightnessHandler? = null
     private var systemMediaVolume: SystemMediaVolumeHandler? = null
     private var mobileWindow: MobileWindowHandler? = null
@@ -174,6 +177,9 @@ class MainActivity : AudioServiceActivity() {
         }
         imageExport = ImageExportHandler(this, flutterEngine.dartExecutor.binaryMessenger)
         logExport = LogExportHandler(this, flutterEngine.dartExecutor.binaryMessenger)
+        // 二改开始：设置配置的备份与导入导出
+        settingsExport = SettingsExportHandler(this, flutterEngine.dartExecutor.binaryMessenger)
+        // 二改结束
         windowBrightness = WindowBrightnessHandler(this, flutterEngine.dartExecutor.binaryMessenger)
         systemMediaVolume = SystemMediaVolumeHandler(this, flutterEngine.dartExecutor.binaryMessenger)
         mobileWindow = MobileWindowHandler(this, flutterEngine.dartExecutor.binaryMessenger, icons::setTaskTitle)
@@ -251,6 +257,9 @@ class MainActivity : AudioServiceActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         imageExport?.onPermissionResult(requestCode, grantResults)
         logExport?.onPermissionResult(requestCode, grantResults)
+        // 二改开始：设置配置的备份与导入导出
+        settingsExport?.onPermissionResult(requestCode, grantResults)
+        // 二改结束
         downloadStorage?.onPermissionResult(requestCode)
     }
 
@@ -283,6 +292,10 @@ class MainActivity : AudioServiceActivity() {
         imageExport = null
         logExport?.close()
         logExport = null
+        // 二改开始：设置配置的备份与导入导出
+        settingsExport?.close()
+        settingsExport = null
+        // 二改结束
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

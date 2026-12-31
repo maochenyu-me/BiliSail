@@ -50,6 +50,9 @@ import 'quick_setup_screen.dart';
 import 'recommendation_settings_section.dart';
 import 'responsive_layout_settings_controls.dart';
 import 'settings_directory.dart';
+// 二改开始：设置配置的备份与导入导出
+import 'settings_backup_section.dart';
+// 二改结束
 // 二改开始：设置页搜索
 import 'settings_search_anchor.dart';
 import 'settings_search_index.dart';
@@ -1138,6 +1141,11 @@ final class _SettingsCategoryPageState
       ),
       const _AboutSettingsContent(),
     ]),
+    // 二改开始：设置配置的备份与导入导出
+    if (defaultTargetPlatform == TargetPlatform.android &&
+        !TelevisionScope.active(context))
+      const SettingsBackupSection(),
+    // 二改结束
     const SettingsGroup('使用声明', _usageNotice),
   ];
 

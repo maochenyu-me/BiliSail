@@ -32,6 +32,10 @@ import '../domain/audio_quality.dart';
 import '../core/logging/playback_diagnostic_log.dart';
 import '../core/logging/core_diagnostic_log.dart';
 import '../core/platform/log_archive_storage.dart';
+// 二改开始：设置配置的备份与导入导出
+import '../core/platform/settings_file_storage.dart';
+import '../features/settings/application/settings_backup_controller.dart';
+// 二改结束
 import '../features/settings/application/log_export_controller.dart';
 import '../features/settings/data/diagnostic_log_export_repository.dart';
 import '../core/platform/window_service.dart';
@@ -1001,6 +1005,12 @@ class AppDependencies {
           ),
         ),
         settingsRepositoryProvider.overrideWithValue(settings),
+        // 二改开始：设置配置的备份与导入导出
+        settingsBackupRepositoryProvider.overrideWithValue(settings),
+        settingsFileStorageProvider.overrideWithValue(
+          const SettingsFileStorage(),
+        ),
+        // 二改结束
         quickSetupRepositoryProvider.overrideWith(
           (_) => playback.sessions.isEmpty ? settings : null,
         ),

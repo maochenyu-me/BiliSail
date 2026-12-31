@@ -308,3 +308,42 @@
 - `test/features/settings/content_filter_settings_test.dart`
 - `test/features/settings/recommendation_settings_test.dart`
 - `gongneng.md`（本记录）
+
+## 2026-12-31：设置配置的备份与导入导出（Android 端）
+
+### 修改内容
+
+- 在「设置 → 关于与更新」新增「备份与迁移」分组，仅在 Android 手机端显示，Android TV 与其他平台保持隐藏；同步补充设置搜索索引条目与高亮锚点（备份当前设置、导出配置、导入配置）。
+- 新增 `SettingsSnapshotCodec` 统一 `preferences.v1` 的编码、解码与旧版本迁移，设置保存、应用内备份、导出与导入共用同一字段映射，不改变快照版本 104。
+- 应用内备份写入现有 SQLite `settings` 表的 `settings_backups.v1` 键（不修改数据库 schema），最多保留 10 份；列表显示时间与配置版本，支持覆盖恢复和删除，恢复前确认并以整包替换当前全部设置，持久化并同步主题、快捷键、界面模式、HDR、媒体控制与桌面图标等运行时副作用。
+- 导出配置通过新增 MethodChannel `bilisail/settings_export` 与 `SettingsExportHandler` 写入公共下载目录 `Download/BiliSail/settings`（API 29+ 使用 MediaStore，API 28 及以下沿用 `WRITE_EXTERNAL_STORAGE` 权限与 `.partial` 原子改名）；成功后弹窗显示保存位置并支持复制路径。
+- 导入配置使用 `file_selector` 选择 JSON 文件并限制 2 MB；JSON 格式损坏、非 BiliSail 配置或版本信息无效时整体拒绝并给出明确提示；可识别字段中的未知项与非法取值会跳过并统计报告，`schemaVersion` 高于 104 的文件同样跳过未知项并提示高版本。导入前确认弹窗说明将覆盖全部设置、与当前不同的设置项数量及将忽略的项目数；整包导入后部分成功以「导入完成」弹窗报告忽略项数。
+- 补充 `SettingsController.replaceAll` 与完整替换的图标偏好处理，避免异步写入队列、快捷键提交或图标回滚丢失导入结果。
+
+### 验证记录（2026-12-31）
+
+- `dart format` 通过。
+- `flutter analyze`（根应用全量）通过（无问题）。
+- 定向测试 `flutter test test/features/settings/settings_backup_repository_test.dart test/features/settings/settings_backup_section_test.dart` 通过（21 项）：覆盖备份创建/列表/持久化/恢复/删除、10 份上限、导出 JSON 与文件名、导入整包替换与缺失项默认值、未知与非法字段跳过统计、高版本 schemaVersion 处理、格式损坏整体拒绝、旧快照迁移、导入确认弹窗与差异项数、备份/导出/导入界面流程，以及 Android 显示、TV/桌面隐藏、搜索索引与跳转。
+- 定向回归 `flutter test test/features/settings` 全部 561 项通过（含原有设置页、搜索、重置、TV 与更新测试）。
+- `flutter test test/core/platform/settings_file_storage_test.dart` 通过（4 项）：桌面回退写入、Android 通道保存、权限拒绝错误提示、非法文件名与超限内容拒绝。
+- 真机 Android 导出权限流程、系统文件选择器、MediaStore 保存位置与 Kotlin 编译/APK 构建尚未验证。
+
+### 改动文件
+
+- `lib/features/settings/domain/settings_backup.dart`（新增）
+- `lib/features/settings/data/settings_snapshot_codec.dart`（新增）
+- `lib/features/settings/data/sqlite_settings_repository.dart`
+- `lib/features/settings/application/settings_controller.dart`
+- `lib/features/settings/application/settings_backup_controller.dart`（新增）
+- `lib/features/settings/presentation/settings_backup_section.dart`（新增）
+- `lib/features/settings/presentation/settings_screen.dart`
+- `lib/features/settings/presentation/settings_search_index.dart`
+- `lib/core/platform/settings_file_storage.dart`（新增）
+- `lib/app/dependencies.dart`
+- `android/app/src/main/kotlin/dev/bilisail/bilisail/SettingsExportHandler.kt`（新增）
+- `android/app/src/main/kotlin/dev/bilisail/bilisail/MainActivity.kt`
+- `test/features/settings/settings_backup_repository_test.dart`（新增）
+- `test/features/settings/settings_backup_section_test.dart`（新增）
+- `test/core/platform/settings_file_storage_test.dart`（新增）
+- `gongneng.md`（本记录）

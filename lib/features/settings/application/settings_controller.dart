@@ -540,6 +540,24 @@ final class SettingsController extends AsyncNotifier<AppSettings> {
     );
   }
 
+  // 二改开始：设置配置的备份与导入导出
+  Future<void> replaceAll(AppSettings settings) async {
+    final normalized = settings.normalized();
+    final icons = ref.read(appIconServiceProvider);
+    await _updateSettings(
+      (_) => normalized,
+      shortcuts: normalized.shortcuts,
+      commitsInterface: true,
+      commitsHdr: true,
+      commitsMediaControls: true,
+      appIcon: icons.surface == AppIconSurface.unsupported
+          ? null
+          : normalized.appIcon,
+      replaceAppIcon: true,
+    );
+  }
+  // 二改结束
+
   @override
   Future<AppSettings> update(
     FutureOr<AppSettings> Function(AppSettings) cb, {
@@ -553,6 +571,9 @@ final class SettingsController extends AsyncNotifier<AppSettings> {
     bool commitsInterface = false,
     bool commitsHdr = false,
     bool commitsMediaControls = false,
+    // 二改开始：设置配置的备份与导入导出
+    bool replaceAppIcon = false,
+    // 二改结束
   }) async {
     if (_setupWrite case final pending?) await pending;
     final previous = state.asData?.value ?? await future;
@@ -597,8 +618,10 @@ final class SettingsController extends AsyncNotifier<AppSettings> {
       // Concurrent theme/player edits keep the most recently committed icon.
       final previousIcon = _persisted?.appIcon ?? previous.appIcon;
       // A queued unrelated edit must not reapply a failed layout switch.
+      // 二改开始：设置配置的备份与导入导出（整包替换时保留导入的图标偏好）
       final persisted = candidate.copyWith(
-        appIcon: appIcon ?? previousIcon,
+        appIcon: appIcon ?? (replaceAppIcon ? candidate.appIcon : previousIcon),
+        // 二改结束
         windowsHdrSwitch: writesHdr
             ? next.windowsHdrSwitch
             : _persisted?.windowsHdrSwitch,
