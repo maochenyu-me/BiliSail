@@ -23,6 +23,14 @@
 - 与上游解耦：应用内更新检查、关于页仓库链接、外部链接白名单从 `CKopoer/BiliSail` 改为 `maochenyu-me/BiliSail`。
 - 上游 `.github/workflows/ci.yml` 的 `push` 触发限制为仅 `master`（PR 和 `workflow_dispatch` 保留），测试分支推送时只跑新的安卓工作流。
 
+### 验证记录（2026-12-31）
+
+- 分支 `feat/android-arm64-release-workflow` 推送后 GitHub Actions run `52880088666` 全部步骤成功，发布 Release `v0.0.1+1`（非草稿、非预发布）：
+  - `BiliSail-0.0.1+1-android-arm64.apk`（75.6 MiB）
+  - `BiliSail-0.0.1+1-android-arm64-debug.apk`（158 MiB）
+- 本地独立复核下载的两个 APK：正式包 `package=bili.smay.bfq`、debug 包 `package=bili.smay.bfq.debug`，均 `versionName=0.0.1`、`versionCode=101`、`native-code: arm64-v8a` 且都只含 arm64-v8a；正式包不可调试、debug 包可调试；两者 `apksigner verify` 均为 v2 签名，证书 SHA-256 `086fbbc7e162545c86ffde1593683587d3d0a5e3ca5d69c713aeccb121e08fc9`。
+- 触发写法注意：`push.branches: ['**', '!master']` 未让 GitHub 触发工作流，改为 `branches-ignore: [master]` 后正常触发。
+
 ### 改动文件
 
 - `.github/workflows/android-arm64-release.yml`（新增）
