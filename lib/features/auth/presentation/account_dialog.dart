@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
+// 二改开始：扫码登录-跳转登录
+import 'package:flutter/foundation.dart';
+// 二改结束
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -11,7 +14,13 @@ import '../../../shared/ui/app_dialog.dart';
 import '../../../shared/ui/network_avatar.dart';
 import '../application/auth_controller.dart';
 import '../domain/auth_repository.dart';
+// 二改开始：扫码登录-跳转登录
+import '../domain/official_app_login.dart';
+// 二改结束
 import 'app_client_label.dart';
+// 二改开始：扫码登录-跳转登录
+import 'official_app_login_launcher.dart';
+// 二改结束
 import 'password_sms_login_dialog.dart';
 import 'sign_out_confirmation.dart';
 
@@ -29,6 +38,10 @@ class _AccountDialogState extends ConsumerState<AccountDialog>
   final _password = FocusNode(), _switch = FocusNode();
   AppClientKind _clientKind = AppClientKind.androidPhone;
   bool _openingPasswordSms = false;
+  // 二改开始：扫码登录-跳转登录
+  bool _openingOfficialApp = false;
+  String? _officialAppLoginError;
+  // 二改结束
   bool _closed = false;
   int _generation = 0;
 
@@ -41,9 +54,17 @@ class _AccountDialogState extends ConsumerState<AccountDialog>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 二改开始：跳转官方 App 登录期间保持二维码轮询，回到前台后恢复原行为
+    if (state == AppLifecycleState.resumed) {
+      _openingOfficialApp = false;
+    }
+    // 二改结束
     if (_openingPasswordSms || _closed) return;
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      // 二改开始：跳转官方 App 登录期间不取消登录
+      if (_openingOfficialApp) return;
+      // 二改结束
       _generation++;
       _repository.cancelSignIn();
     }
@@ -114,8 +135,51 @@ class _AccountDialogState extends ConsumerState<AccountDialog>
     if (_closed || _openingPasswordSms || _repository.current.isBusy) {
       return;
     }
+    // 二改开始：扫码登录-跳转登录，重新获取二维码时清除失败提示
+    if (_officialAppLoginError != null) {
+      setState(() => _officialAppLoginError = null);
+    }
+    // 二改结束
     ref.read(authControllerProvider.notifier).signIn(_clientKind);
   }
+
+  // 二改开始：扫码登录-跳转登录
+  Future<void> _openOfficialAppLogin() async {
+    final auth = ref.read(authControllerProvider);
+    final qrUri = auth.qrUri;
+    if (_closed ||
+        _openingOfficialApp ||
+        qrUri == null ||
+        (auth.status != AuthStatus.waitingScan &&
+            auth.status != AuthStatus.waitingConfirm)) {
+      return;
+    }
+    final loginUri = officialAppLoginUri(qrUri.toString());
+    if (loginUri == null) return;
+    setState(() => _officialAppLoginError = null);
+    _openingOfficialApp = true;
+    var launched = false;
+    try {
+      launched = await ref.read(officialAppLoginLauncherProvider)(
+        Uri.parse(loginUri),
+      );
+    } catch (_) {
+      launched = false;
+    }
+    if (!launched) {
+      _openingOfficialApp = false;
+      if (!mounted || _closed) return;
+      setState(() => _officialAppLoginError = '未找到哔哩哔哩 App，请先安装或使用二维码登录');
+    }
+  }
+
+  void _cancelSignIn() {
+    if (_officialAppLoginError != null) {
+      setState(() => _officialAppLoginError = null);
+    }
+    ref.read(authControllerProvider.notifier).cancelSignIn();
+  }
+  // 二改结束
 
   @override
   Widget build(BuildContext context) {
@@ -267,11 +331,23 @@ class _AccountDialogState extends ConsumerState<AccountDialog>
                             ),
                             const SizedBox(height: 12),
                             TextButton(
-                              onPressed: auth.isBusy
-                                  ? null
-                                  : controller.cancelSignIn,
+                              // 二改开始：切换登录方式时清除跳转登录失败提示
+                              onPressed: auth.isBusy ? null : _cancelSignIn,
+                              // 二改结束
                               child: const Text('切换登录方式'),
                             ),
+                            // 二改开始：扫码登录-跳转官方哔哩哔哩 App 登录（仅 Android）
+                            if (defaultTargetPlatform ==
+                                    TargetPlatform.android &&
+                                (auth.status == AuthStatus.waitingScan ||
+                                    auth.status == AuthStatus.waitingConfirm))
+                              TextButton(
+                                onPressed: auth.isBusy || _openingOfficialApp
+                                    ? null
+                                    : () => unawaited(_openOfficialAppLogin()),
+                                child: const Text('跳转哔哩哔哩登录'),
+                              ),
+                            // 二改结束
                           ] else if (auth.status == AuthStatus.creatingQr) ...[
                             const Center(
                               child: Padding(
@@ -343,7 +419,10 @@ class _AccountDialogState extends ConsumerState<AccountDialog>
                             ],
                           ],
                         ],
-                        if (auth.message case final String message)
+                        // 二改开始：跳转官方 App 登录失败时在弹窗内提示
+                        if ((auth.message ?? _officialAppLoginError)
+                            case final String message)
+                          // 二改结束
                           Padding(
                             padding: const EdgeInsets.only(top: 16),
                             child: Text(message, textAlign: TextAlign.center),

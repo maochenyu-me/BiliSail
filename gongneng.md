@@ -48,3 +48,26 @@
 - `tool/android-development.ps1`、`tool/test-android-development.ps1`、`tool/test-android-media-notification.ps1`、`tool/test-android-tv-navigation.ps1`、`tool/test-mini-player.ps1`、`tool/test-android-version.ps1`（测试包名同步为 `bili.smay.bfq.test`）
 - `tool/verify_android_tv_manifest.py`（组件命名空间保持 `dev.bilisail.bilisail`，接受新的包名与标签组合）
 - `gongneng.md`（本记录）
+
+## 2026-12-31：新增扫码登录-跳转哔哩哔哩登录
+
+### 新增功能
+
+- 扫码登录弹窗（非电视界面）在二维码处于 `waitingScan` / `waitingConfirm` 时，在「切换登录方式」旁新增「跳转哔哩哔哩登录」按钮，仅 Android 显示，电视 `_TelevisionQr` 布局不变。
+- 点击后通过 `bilibili://browser?url=<百分号编码的二维码登录 URL>` 拉起官方哔哩哔哩 App 内置浏览器打开登录页；URL 构造只接受 http/https 且 host 非空的地址，整段 URL 只编码一次（空格为 `%20`）。
+- 跳转期间保留二维码轮询，不因应用进入后台取消登录；回到前台后恢复原有生命周期行为；拉起失败或异常时复位并提示「未找到哔哩哔哩 App，请先安装或使用二维码登录」。
+
+### 验证记录（2026-12-31）
+
+- `flutter analyze` 变更相关文件：无问题。
+- `flutter test test/features/auth`：全部通过（147 项）。
+- 新增 `official_app_login_test.dart` 覆盖 `&`、`#`、中文、`%2F` / `+` 单次编码、空格 `%20`、拒绝非 http(s) 与空 host；`account_dialog_test.dart` 覆盖仅 Android 显示、点击传参、拉起失败提示、跳转期间后台不取消及普通后台取消。
+
+### 改动文件
+
+- `lib/features/auth/domain/official_app_login.dart`（新增）
+- `lib/features/auth/presentation/official_app_login_launcher.dart`（新增）
+- `lib/features/auth/presentation/account_dialog.dart`
+- `test/features/auth/official_app_login_test.dart`（新增）
+- `test/features/auth/account_dialog_test.dart`
+- `gongneng.md`（本记录）

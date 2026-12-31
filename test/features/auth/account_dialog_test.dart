@@ -6,10 +6,16 @@ import 'dart:async';
 
 import 'package:bilisail/features/auth/application/auth_controller.dart';
 import 'package:bilisail/features/auth/domain/auth_repository.dart';
+// 二改开始：扫码登录-跳转登录测试
+import 'package:bilisail/features/auth/presentation/official_app_login_launcher.dart';
+// 二改结束
 import 'package:bilisail/features/auth/presentation/account_button.dart';
 import 'package:bilisail/features/auth/presentation/account_menu.dart';
 import 'package:bilisail/features/auth/application/account_overview_controller.dart';
 import 'package:bilisail/features/auth/domain/account_overview.dart';
+// 二改开始：扫码登录-跳转登录测试
+import 'package:flutter/foundation.dart';
+// 二改结束
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -114,14 +120,218 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  // 二改开始：扫码登录-跳转登录
+  testWidgets('Android shows jump login button only for active QR states', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final repository = _FakeAuthRepository();
+    addTearDown(repository.dispose);
+    await _openQr(
+      tester,
+      repository,
+      launchOfficialAppLogin: (_) async => true,
+    );
+    expect(find.text('跳转哔哩哔哩登录'), findsOneWidget);
+
+    final qrUri = repository.current.qrUri;
+    repository.emit(AuthState(status: AuthStatus.waitingConfirm, qrUri: qrUri));
+    await tester.pumpAndSettle();
+    expect(find.text('跳转哔哩哔哩登录'), findsOneWidget);
+
+    repository.emit(
+      AuthState(
+        status: AuthStatus.expired,
+        qrUri: Uri.parse('https://example.test/qr'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('跳转哔哩哔哩登录'), findsNothing);
+
+    repository.emit(
+      AuthState(
+        status: AuthStatus.failed,
+        qrUri: Uri.parse('https://example.test/qr'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('跳转哔哩哔哩登录'), findsNothing);
+  });
+
+  testWidgets('non-Android hides jump login button', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final repository = _FakeAuthRepository();
+    addTearDown(repository.dispose);
+    await _openQr(
+      tester,
+      repository,
+      launchOfficialAppLogin: (_) async => true,
+    );
+    expect(find.text('跳转哔哩哔哩登录'), findsNothing);
+  });
+
+  testWidgets(
+    'jump login opens official app scheme and keeps QR polling while away',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final repository = _FakeAuthRepository();
+      addTearDown(repository.dispose);
+      final launched = <Uri>[];
+      await _openQr(
+        tester,
+        repository,
+        launchOfficialAppLogin: (uri) async {
+          launched.add(uri);
+          return true;
+        },
+      );
+
+      await tester.tap(find.text('跳转哔哩哔哩登录'));
+      await tester.pump();
+      expect(
+        launched.single.toString(),
+        'bilibili://browser?url=https%3A%2F%2Fexample.test%2Fqr',
+      );
+      expect(repository.cancelCalls, 0);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(repository.cancelCalls, 0);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump();
+      expect(repository.cancelCalls, greaterThan(0));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+    },
+  );
+
+  testWidgets('jump login failure shows install hint and resets', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final repository = _FakeAuthRepository();
+    addTearDown(repository.dispose);
+    final launched = <Uri>[];
+    await _openQr(
+      tester,
+      repository,
+      launchOfficialAppLogin: (uri) async {
+        launched.add(uri);
+        return false;
+      },
+    );
+
+    await tester.tap(find.text('跳转哔哩哔哩登录'));
+    await tester.pumpAndSettle();
+    expect(
+      launched.single.toString(),
+      'bilibili://browser?url=https%3A%2F%2Fexample.test%2Fqr',
+    );
+    expect(find.text('未找到哔哩哔哩 App，请先安装或使用二维码登录'), findsOneWidget);
+    expect(repository.cancelCalls, 0);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(repository.cancelCalls, greaterThan(0));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+  });
+
+  testWidgets('jump login launcher exceptions are treated as failure', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final repository = _FakeAuthRepository();
+    addTearDown(repository.dispose);
+    await _openQr(
+      tester,
+      repository,
+      launchOfficialAppLogin: (_) async => throw StateError('no activity'),
+    );
+    await tester.tap(find.text('跳转哔哩哔哩登录'));
+    await tester.pumpAndSettle();
+    expect(find.text('未找到哔哩哔哩 App，请先安装或使用二维码登录'), findsOneWidget);
+  });
+
+  testWidgets('paused cancels a normal QR sign in', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final repository = _FakeAuthRepository();
+    addTearDown(repository.dispose);
+    await _openQr(
+      tester,
+      repository,
+      launchOfficialAppLogin: (_) async => true,
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(repository.cancelCalls, greaterThan(0));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+  });
+  // 二改结束
 }
+
+// 二改开始：扫码登录-跳转登录测试
+Future<void> _openQr(
+  WidgetTester tester,
+  _FakeAuthRepository repository, {
+  Future<bool> Function(Uri)? launchOfficialAppLogin,
+}) async {
+  await tester.pumpWidget(
+    _app(repository, launchOfficialAppLogin: launchOfficialAppLogin),
+  );
+  await tester.tap(findMaterialTooltip('登录'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('获取登录二维码'));
+  await tester.pumpAndSettle();
+}
+// 二改结束
 
 Widget _app(
   _FakeAuthRepository repository, {
   double textScale = 1,
   ValueChanged<String>? onNavigate,
+  // 二改开始：扫码登录-跳转登录测试
+  Future<bool> Function(Uri)? launchOfficialAppLogin,
+  // 二改结束
 }) => ProviderScope(
-  overrides: [authRepositoryProvider.overrideWithValue(repository)],
+  overrides: [
+    authRepositoryProvider.overrideWithValue(repository),
+    // 二改开始：扫码登录-跳转登录测试
+    if (launchOfficialAppLogin != null)
+      officialAppLoginLauncherProvider.overrideWithValue(
+        launchOfficialAppLogin,
+      ),
+    // 二改结束
+  ],
   child: MaterialApp(
     builder: (context, child) => MediaQuery(
       data: MediaQuery.of(context)
@@ -150,12 +360,20 @@ final class _FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> signIn() async {
-    _current = AuthState(
-      status: AuthStatus.waitingScan,
-      qrUri: Uri.parse('https://example.test/qr'),
+    emit(
+      AuthState(
+        status: AuthStatus.waitingScan,
+        qrUri: Uri.parse('https://example.test/qr'),
+      ),
     );
-    _changes.add(_current);
   }
+
+  // 二改开始：扫码登录-跳转登录测试
+  void emit(AuthState state) {
+    _current = state;
+    _changes.add(state);
+  }
+  // 二改结束
 
   @override
   void cancelSignIn() => cancelCalls++;
